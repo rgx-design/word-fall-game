@@ -1,0 +1,2258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Word Fall</title>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700;800&family=Orbitron:wght@700;900&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #050810;
+    --neon-green: #00ff9d;
+    --neon-cyan: #00e5ff;
+    --neon-yellow: #ffe600;
+    --neon-red: #ff1744;
+    --neon-purple: #d500f9;
+    --glass-bg: rgba(5, 20, 40, 0.75);
+    --glass-border: rgba(0, 229, 255, 0.2);
+    --glow-green: 0 0 10px #00ff9d, 0 0 30px #00ff9d66;
+    --glow-cyan: 0 0 8px #00e5ff, 0 0 20px #00e5ff55;
+    --glow-yellow: 0 0 8px #ffe600, 0 0 20px #ffe60055;
+  }
+
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: var(--bg);
+    font-family: 'JetBrains Mono', monospace;
+    color: #e0f7ff;
+    user-select: none;
+  }
+
+  #app {
+    position: relative;
+    width: 100vw; height: 100vh;
+    overflow: hidden;
+  }
+
+  /* ===== BACKGROUND GRID ===== */
+  #bg-grid {
+    position: absolute; inset: 0;
+    background-image:
+      linear-gradient(rgba(0,229,255,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,229,255,0.04) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+  }
+
+  /* ===== SCREENS ===== */
+  .screen {
+    position: absolute; inset: 0;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    transition: opacity 0.4s, transform 0.4s;
+    z-index: 10;
+  }
+  .screen.hidden { opacity: 0; pointer-events: none; transform: scale(0.97); }
+
+  /* ===== MENU SCREEN ===== */
+  #menu-screen { gap: 24px; }
+
+  .game-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(3rem, 8vw, 6rem);
+    font-weight: 900;
+    text-align: center;
+    background: linear-gradient(135deg, var(--neon-green), var(--neon-cyan));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 20px #00ff9d88);
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+  .game-title span { display: block; font-size: 0.35em; letter-spacing: 0.3em; background: none; -webkit-text-fill-color: var(--neon-cyan); filter: none; font-weight: 700; }
+
+  .glass-panel {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    backdrop-filter: blur(12px);
+    padding: 28px 36px;
+    display: flex; flex-direction: column; gap: 18px;
+    box-shadow: 0 8px 32px rgba(0,0,0,0.4), inset 0 1px 0 rgba(255,255,255,0.05);
+    min-width: 340px; max-width: 480px; width: 90%;
+  }
+
+  .section-label {
+    font-size: 0.7rem; letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--neon-cyan);
+    margin-bottom: 4px;
+  }
+
+  /* Difficulty Buttons */
+  .diff-row { display: flex; gap: 8px; }
+  .diff-btn {
+    flex: 1; padding: 10px 0;
+    border: 1px solid rgba(0,229,255,0.25);
+    border-radius: 8px;
+    background: rgba(0,229,255,0.05);
+    color: #7fc8d4;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem; font-weight: 700;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1em;
+  }
+  .diff-btn:hover { background: rgba(0,229,255,0.15); color: var(--neon-cyan); }
+  .diff-btn.active { background: rgba(0,229,255,0.2); border-color: var(--neon-cyan); color: var(--neon-cyan); box-shadow: var(--glow-cyan); }
+
+  /* Speed Slider */
+  .slider-row { display: flex; flex-direction: column; gap: 8px; }
+  .slider-header { display: flex; justify-content: space-between; align-items: center; }
+  .speed-val { color: var(--neon-green); font-weight: 700; font-size: 0.85rem; }
+  input[type=range] {
+    -webkit-appearance: none;
+    width: 100%; height: 4px;
+    background: rgba(0,229,255,0.2);
+    border-radius: 2px; outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px; height: 18px;
+    border-radius: 50%;
+    background: var(--neon-cyan);
+    box-shadow: var(--glow-cyan);
+    cursor: pointer;
+  }
+  input[type=range]::-moz-range-thumb {
+    width: 18px; height: 18px;
+    border-radius: 50%; border: none;
+    background: var(--neon-cyan);
+    box-shadow: var(--glow-cyan);
+    cursor: pointer;
+  }
+
+  /* Leaderboard on Menu */
+  .menu-lb { min-width: 340px; max-width: 480px; width: 90%; }
+  .lb-table { width: 100%; border-collapse: collapse; font-size: 0.78rem; }
+  .lb-table th { color: var(--neon-cyan); font-size: 0.65rem; letter-spacing: 0.15em; padding: 4px 8px; text-align: left; border-bottom: 1px solid rgba(0,229,255,0.2); }
+  .lb-table td { padding: 6px 8px; border-bottom: 1px solid rgba(255,255,255,0.04); }
+  .lb-table tr:nth-child(1) td { color: #ffd700; }
+  .lb-table tr:nth-child(2) td { color: #c0c0c0; }
+  .lb-table tr:nth-child(3) td { color: #cd7f32; }
+  .lb-rank { width: 30px; font-weight: 700; }
+  .lb-name { font-weight: 700; color: var(--neon-green); }
+  .lb-score { text-align: right; color: var(--neon-yellow); font-weight: 700; }
+  .lb-diff { font-size: 0.65rem; padding: 2px 6px; border-radius: 4px; }
+  .lb-diff.easy { background: rgba(0,255,157,0.15); color: var(--neon-green); }
+  .lb-diff.medium { background: rgba(255,230,0,0.15); color: var(--neon-yellow); }
+  .lb-diff.hard { background: rgba(255,23,68,0.15); color: var(--neon-red); }
+
+  /* Start Button */
+  .start-btn {
+    padding: 14px 48px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem; font-weight: 700;
+    letter-spacing: 0.15em;
+    border: 2px solid var(--neon-green);
+    background: rgba(0,255,157,0.1);
+    color: var(--neon-green);
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.25s;
+    box-shadow: 0 0 20px rgba(0,255,157,0.2);
+    text-transform: uppercase;
+  }
+  .start-btn:hover {
+    background: rgba(0,255,157,0.2);
+    box-shadow: 0 0 40px rgba(0,255,157,0.4), inset 0 0 20px rgba(0,255,157,0.05);
+    transform: scale(1.03);
+  }
+  .start-btn:active { transform: scale(0.98); }
+
+  /* ===== BLUETOOTH KEYBOARD PANEL ===== */
+  .kb-status-row {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    background: rgba(0,229,255,0.05);
+    border: 1px solid rgba(0,229,255,0.15);
+    border-radius: 8px;
+    margin-bottom: 4px;
+  }
+  .kb-dot {
+    width: 9px; height: 9px; border-radius: 50%;
+    background: #333;
+    transition: background 0.3s, box-shadow 0.3s;
+    flex-shrink: 0;
+  }
+  .kb-dot.online { background: var(--neon-green); box-shadow: 0 0 8px var(--neon-green); }
+  .kb-dot.waiting { background: var(--neon-yellow); box-shadow: 0 0 8px var(--neon-yellow); animation: pulse-dot 0.8s infinite; }
+  @keyframes pulse-dot { 0%,100%{opacity:1} 50%{opacity:0.3} }
+  .kb-status-text { font-size: 0.75rem; color: rgba(255,255,255,0.6); flex: 1; }
+  .kb-layout-row { display: flex; gap: 6px; margin-bottom: 10px; }
+  .kb-layout-btn {
+    flex: 1; padding: 6px 0;
+    border: 1px solid rgba(0,229,255,0.2);
+    border-radius: 6px;
+    background: rgba(0,229,255,0.04);
+    color: rgba(255,255,255,0.5);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  }
+  .kb-layout-btn:hover { background: rgba(0,229,255,0.12); color: var(--neon-cyan); }
+  .kb-layout-btn.active { background: rgba(0,229,255,0.18); border-color: var(--neon-cyan); color: var(--neon-cyan); }
+  .kb-map-list { display: flex; flex-direction: column; gap: 4px; }
+  .kb-map-row {
+    display: flex; align-items: center; gap: 8px;
+    padding: 6px 10px;
+    background: rgba(0,0,0,0.2);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 6px;
+  }
+  .kb-map-action { font-size: 0.7rem; color: rgba(255,255,255,0.45); flex: 1; letter-spacing: 0.05em; }
+  .kb-map-arrow { color: rgba(0,229,255,0.3); font-size: 0.65rem; }
+  .kb-map-key {
+    padding: 3px 10px;
+    min-width: 52px; text-align: center;
+    background: rgba(0,229,255,0.1);
+    border: 1px solid rgba(0,229,255,0.3);
+    border-radius: 4px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.7rem; font-weight: 700;
+    color: var(--neon-cyan);
+    cursor: pointer; transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .kb-map-key:hover { background: rgba(0,229,255,0.2); }
+  .kb-map-key.listening { border-color: var(--neon-yellow); color: var(--neon-yellow); background: rgba(255,230,0,0.1); animation: pulse-dot 0.6s infinite; }
+  .kb-map-key.hint { font-size: 0.6rem; color: rgba(255,255,255,0.25); min-width: 52px; border-color: transparent; background: transparent; cursor: default; }
+  .kb-reset-row { display: flex; gap: 8px; margin-top: 6px; }
+  .kb-ctrl-btn {
+    flex: 1; padding: 7px 0;
+    border: 1px solid rgba(255,23,68,0.3);
+    border-radius: 6px;
+    background: rgba(255,23,68,0.06);
+    color: rgba(255,23,68,0.7);
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.72rem; font-weight: 700;
+    cursor: pointer; transition: all 0.2s; letter-spacing: 0.05em;
+  }
+  .kb-ctrl-btn:hover { background: rgba(255,23,68,0.15); border-color: var(--neon-red); color: var(--neon-red); }
+  .kb-hint-bar {
+    font-size: 0.62rem; color: rgba(255,255,255,0.25);
+    text-align: center; margin-top: 4px; letter-spacing: 0.05em;
+  }
+
+  /* ===== GAME SCREEN ===== */
+  #game-screen {
+    justify-content: flex-start;
+    pointer-events: none;
+  }
+
+  /* HUD */
+  #hud {
+    position: absolute; top: 0; left: 0; right: 0;
+    padding: 16px 24px;
+    display: flex; justify-content: space-between; align-items: flex-start;
+    z-index: 20;
+    pointer-events: none;
+  }
+  .hud-block {
+    display: flex; flex-direction: column; gap: 2px;
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: 10px;
+    padding: 10px 16px;
+    backdrop-filter: blur(8px);
+    min-width: 90px;
+  }
+  .hud-label { font-size: 0.6rem; letter-spacing: 0.2em; color: var(--neon-cyan); text-transform: uppercase; }
+  .hud-val { font-size: 1.3rem; font-weight: 800; color: #fff; font-family: 'Orbitron', sans-serif; }
+  #hud-score-val { color: var(--neon-yellow); text-shadow: var(--glow-yellow); }
+  #hud-combo-val { color: var(--neon-green); font-size: 1rem; }
+  .combo-bar {
+    height: 3px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--neon-green), var(--neon-cyan));
+    margin-top: 4px;
+    transition: width 0.3s;
+    box-shadow: var(--glow-green);
+  }
+  .lives-row { display: flex; gap: 4px; }
+  .life-icon {
+    width: 20px; height: 20px;
+    transition: all 0.3s;
+  }
+  .life-icon.lost { opacity: 0.15; filter: grayscale(1); }
+
+  /* Pause Overlay */
+  #pause-overlay {
+    position: absolute; inset: 0;
+    background: rgba(5,8,16,0.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 20px;
+    z-index: 50;
+    backdrop-filter: blur(6px);
+    transition: opacity 0.3s;
+  }
+  #pause-overlay.hidden { opacity: 0; pointer-events: none; }
+  .pause-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 3rem; font-weight: 900;
+    color: var(--neon-cyan);
+    text-shadow: var(--glow-cyan);
+    letter-spacing: 0.2em;
+  }
+  .pause-hint { color: rgba(255,255,255,0.5); font-size: 0.85rem; letter-spacing: 0.1em; }
+
+  /* Word Area */
+  #word-area {
+    position: absolute;
+    top: 80px; bottom: 120px; left: 0; right: 0;
+    overflow: hidden;
+  }
+
+  /* Falling Word */
+  .falling-word {
+    position: absolute;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1px;
+    transition: color 0.1s;
+    pointer-events: none;
+  }
+  .falling-word .word-text {
+    font-size: clamp(1rem, 2.5vw, 1.4rem);
+    font-weight: 700;
+    color: var(--neon-green);
+    text-shadow: var(--glow-green);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+  .falling-word .word-cn {
+    font-size: clamp(0.5rem, 1vw, 0.65rem);
+    font-weight: 400;
+    color: rgba(0,229,255,0.55);
+    white-space: nowrap;
+    letter-spacing: 0.05em;
+    line-height: 1;
+  }
+  .falling-word.typing .word-text {
+    color: var(--neon-yellow);
+    text-shadow: var(--glow-yellow);
+    transform: scale(1.08);
+  }
+  .falling-word.matched .word-text {
+    color: #fff;
+    text-shadow: 0 0 20px #fff, 0 0 40px var(--neon-cyan);
+    transform: scale(1.2);
+  }
+
+  /* Typed Input Display */
+  #input-area {
+    position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%);
+    width: min(500px, 80vw);
+    z-index: 20;
+    pointer-events: all;
+  }
+  #typing-input {
+    width: 100%;
+    padding: 12px 24px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(1.1rem, 2.5vw, 1.5rem);
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    text-align: center;
+    background: rgba(0,20,40,0.8);
+    border: 2px solid rgba(0,229,255,0.4);
+    border-radius: 12px;
+    color: var(--neon-cyan);
+    outline: none;
+    box-shadow: 0 0 20px rgba(0,229,255,0.15), inset 0 0 20px rgba(0,229,255,0.05);
+    transition: border-color 0.2s, box-shadow 0.2s;
+    caret-color: var(--neon-cyan);
+  }
+  #typing-input:focus {
+    border-color: var(--neon-cyan);
+    box-shadow: 0 0 30px rgba(0,229,255,0.3), inset 0 0 20px rgba(0,229,255,0.08);
+  }
+  #typing-input.matched { border-color: var(--neon-green); box-shadow: 0 0 30px rgba(0,255,157,0.3); }
+  #typing-input.error { border-color: var(--neon-red); box-shadow: 0 0 30px rgba(255,23,68,0.3); animation: shake 0.3s; }
+
+  @keyframes shake {
+    0%,100% { transform: translateX(0); }
+    25% { transform: translateX(-6px); }
+    75% { transform: translateX(6px); }
+  }
+
+  /* Particles */
+  .particle {
+    position: absolute;
+    border-radius: 50%;
+    pointer-events: none;
+    z-index: 30;
+  }
+
+  /* Screen Effects */
+  #screen-flash {
+    position: absolute; inset: 0;
+    pointer-events: none; z-index: 40;
+    opacity: 0; border-radius: 0;
+    transition: opacity 0.1s;
+  }
+  #screen-flash.red { background: radial-gradient(ellipse at center, rgba(255,23,68,0.3) 0%, transparent 70%); opacity: 1; }
+  #screen-flash.green { background: radial-gradient(ellipse at center, rgba(0,255,157,0.2) 0%, transparent 70%); opacity: 1; }
+
+  /* Level Up Banner */
+  #levelup-banner {
+    position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%);
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(1.5rem, 5vw, 3rem);
+    font-weight: 900;
+    color: var(--neon-purple);
+    text-shadow: 0 0 20px var(--neon-purple), 0 0 60px var(--neon-purple);
+    letter-spacing: 0.2em;
+    pointer-events: none; z-index: 45;
+    opacity: 0; transition: opacity 0.3s;
+  }
+  #levelup-banner.show { opacity: 1; animation: levelup-anim 1.2s forwards; }
+  @keyframes levelup-anim {
+    0% { opacity: 0; transform: translate(-50%, -50%) scale(0.5); }
+    20% { opacity: 1; transform: translate(-50%, -50%) scale(1.1); }
+    60% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+    100% { opacity: 0; transform: translate(-50%, -50%) scale(1.2); }
+  }
+
+  /* ===== GAME OVER SCREEN ===== */
+  #gameover-screen { gap: 20px; }
+  .go-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 6vw, 4rem);
+    font-weight: 900;
+    color: var(--neon-red);
+    text-shadow: 0 0 20px var(--neon-red), 0 0 60px rgba(255,23,68,0.4);
+    letter-spacing: 0.1em;
+  }
+  .final-score-label { font-size: 0.75rem; letter-spacing: 0.2em; color: rgba(255,255,255,0.5); text-transform: uppercase; }
+  .final-score-val {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2.5rem, 7vw, 5rem);
+    font-weight: 900;
+    color: var(--neon-yellow);
+    text-shadow: var(--glow-yellow);
+  }
+  .final-stats { display: flex; gap: 24px; font-size: 0.8rem; color: rgba(255,255,255,0.6); }
+  .final-stats span { color: var(--neon-cyan); font-weight: 700; }
+
+  .name-input-row { display: flex; gap: 8px; width: 100%; }
+  #go-name-input {
+    flex: 1; padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.9rem; font-weight: 700;
+    background: rgba(0,20,40,0.8);
+    border: 1px solid rgba(0,229,255,0.3);
+    border-radius: 8px;
+    color: var(--neon-cyan); outline: none;
+    letter-spacing: 0.1em;
+  }
+  #go-name-input::placeholder { color: rgba(0,229,255,0.4); }
+  .save-btn {
+    padding: 10px 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 0.8rem; font-weight: 700;
+    border: 1px solid var(--neon-green);
+    background: rgba(0,255,157,0.1);
+    color: var(--neon-green);
+    border-radius: 8px; cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.1em;
+  }
+  .save-btn:hover { background: rgba(0,255,157,0.2); }
+  .save-btn.saved { border-color: var(--neon-cyan); color: var(--neon-cyan); background: rgba(0,229,255,0.1); cursor: default; }
+
+  .rank-row { display: flex; gap: 8px; }
+  .go-btn {
+    padding: 12px 28px;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem; font-weight: 700;
+    letter-spacing: 0.1em;
+    border: 1px solid var(--neon-cyan);
+    background: rgba(0,229,255,0.08);
+    color: var(--neon-cyan);
+    border-radius: 8px; cursor: pointer;
+    transition: all 0.2s;
+  }
+  .go-btn:hover { background: rgba(0,229,255,0.2); box-shadow: var(--glow-cyan); }
+  .go-btn.green { border-color: var(--neon-green); color: var(--neon-green); background: rgba(0,255,157,0.08); }
+  .go-btn.green:hover { background: rgba(0,255,157,0.2); box-shadow: var(--glow-green); }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(0,229,255,0.3); border-radius: 2px; }
+
+  /* Animations for word destruction */
+  @keyframes wordDestroy {
+    0% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.8; transform: scale(1.3); color: #fff; }
+    100% { opacity: 0; transform: scale(0) translateY(-20px); }
+  }
+  .word-destroying { animation: wordDestroy 0.3s forwards; }
+
+  /* Score pop */
+  .score-pop {
+    position: absolute;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.1rem; font-weight: 900;
+    color: var(--neon-yellow);
+    text-shadow: var(--glow-yellow);
+    pointer-events: none;
+    animation: scorePop 0.8s forwards;
+    z-index: 35;
+  }
+  @keyframes scorePop {
+    0% { opacity: 1; transform: translateY(0) scale(1); }
+    100% { opacity: 0; transform: translateY(-60px) scale(0.6); }
+  }
+
+  /* Danger zone */
+  #danger-zone {
+    position: absolute; bottom: 120px; left: 0; right: 0;
+    height: 3px;
+    background: linear-gradient(90deg, transparent, var(--neon-red), transparent);
+    opacity: 0.3;
+    pointer-events: none;
+  }
+
+  /* ===== VERSUS SCREEN ===== */
+  #versus-screen {
+    flex-direction: row;
+    justify-content: stretch;
+  }
+
+  .vs-pane {
+    flex: 1;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .vs-pane.p1 {
+    border-right: 2px solid rgba(0,229,255,0.25);
+    background: rgba(0,10,30,0.6);
+  }
+  .vs-pane.p2 {
+    background: rgba(10,0,30,0.6);
+  }
+
+  /* Pane header */
+  .pane-header {
+    padding: 12px 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    background: rgba(0,0,0,0.3);
+    border-bottom: 1px solid rgba(255,255,255,0.06);
+  }
+  .pane-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    opacity: 0.6;
+  }
+  .p1 .pane-title { color: var(--neon-green); }
+  .p2 .pane-title { color: var(--neon-red); }
+  .pane-score {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 900;
+  }
+  .p1 .pane-score { color: var(--neon-green); text-shadow: var(--glow-green); }
+  .p2 .pane-score { color: var(--neon-red); text-shadow: 0 0 10px #ff1744, 0 0 30px #ff174466; }
+
+  /* Pane HUD row */
+  .pane-hud {
+    display: flex;
+    gap: 12px;
+    padding: 8px 16px;
+    background: rgba(0,0,0,0.2);
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+  }
+  .pane-hud-item {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+  .pane-hud-label { font-size: 0.55rem; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.35); }
+  .pane-hud-val { font-size: 0.85rem; font-weight: 800; font-family: 'Orbitron', sans-serif; }
+  .pane-combo-bar { height: 2px; border-radius: 1px; background: rgba(255,255,255,0.1); margin-top: 2px; transition: width 0.3s; }
+  .pane-lives { display: flex; gap: 3px; }
+  .pane-life { width: 14px; height: 14px; }
+  .pane-life.lost { opacity: 0.15; filter: grayscale(1); }
+
+  /* Pane word area */
+  .pane-word-area {
+    flex: 1;
+    position: relative;
+    overflow: hidden;
+  }
+  .pane-danger {
+    position: absolute; bottom: 90px; left: 0; right: 0;
+    height: 2px;
+    opacity: 0.25;
+  }
+  .p1 .pane-danger { background: linear-gradient(90deg, transparent, var(--neon-green), transparent); }
+  .p2 .pane-danger { background: linear-gradient(90deg, transparent, var(--neon-red), transparent); }
+
+  /* Pane input area */
+  .pane-input-area {
+    padding: 8px 12px 12px;
+    background: rgba(0,0,0,0.3);
+  }
+  .pane-typing-input {
+    width: 100%;
+    padding: 10px 16px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: clamp(0.95rem, 2vw, 1.3rem);
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-align: center;
+    background: rgba(0,20,40,0.85);
+    border: 2px solid rgba(255,255,255,0.1);
+    border-radius: 10px;
+    color: #fff;
+    outline: none;
+    caret-color: #fff;
+    transition: border-color 0.2s, box-shadow 0.2s;
+  }
+  .p1 .pane-typing-input:focus {
+    border-color: var(--neon-green);
+    box-shadow: 0 0 20px rgba(0,255,157,0.2);
+    color: var(--neon-green);
+  }
+  .p2 .pane-typing-input:focus {
+    border-color: var(--neon-red);
+    box-shadow: 0 0 20px rgba(255,23,68,0.2);
+    color: var(--neon-red);
+  }
+  .pane-typing-input.matched { box-shadow: 0 0 30px rgba(0,255,157,0.4); border-color: var(--neon-green); }
+  .pane-typing-input.error { animation: shake 0.3s; }
+  .p2 .pane-typing-input.error { border-color: var(--neon-red); box-shadow: 0 0 20px rgba(255,23,68,0.3); }
+
+  /* Center divider label */
+  .vs-divider {
+    position: absolute;
+    top: 50%; left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 30;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    pointer-events: none;
+  }
+  .vs-label {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.4rem;
+    font-weight: 900;
+    background: linear-gradient(135deg, var(--neon-green), var(--neon-red));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+    filter: drop-shadow(0 0 8px rgba(0,255,157,0.4));
+    letter-spacing: 0.1em;
+  }
+  .vs-hint {
+    font-size: 0.6rem;
+    color: rgba(255,255,255,0.25);
+    letter-spacing: 0.1em;
+    text-align: center;
+    max-width: 80px;
+    line-height: 1.4;
+  }
+
+  /* Versus game over overlay */
+  #vs-gameover {
+    position: absolute; inset: 0;
+    background: rgba(5,8,16,0.9);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px;
+    z-index: 60;
+    backdrop-filter: blur(8px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.5s;
+  }
+  #vs-gameover.show { opacity: 1; pointer-events: all; }
+  .vs-winner-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: clamp(2rem, 6vw, 4rem);
+    font-weight: 900;
+    letter-spacing: 0.1em;
+  }
+  .vs-winner-title.p1 { color: var(--neon-green); text-shadow: var(--glow-green); }
+  .vs-winner-title.p2 { color: var(--neon-red); text-shadow: 0 0 20px var(--neon-red), 0 0 60px rgba(255,23,68,0.4); }
+  .vs-winner-title.draw { color: var(--neon-yellow); text-shadow: var(--glow-yellow); }
+  .vs-final-scores {
+    display: flex; gap: 40px;
+    font-family: 'Orbitron', sans-serif;
+  }
+  .vs-final-score {
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .vs-final-score-label { font-size: 0.65rem; letter-spacing: 0.15em; color: rgba(255,255,255,0.4); }
+  .vs-final-score-val { font-size: 2.5rem; font-weight: 900; }
+  .vs-final-scores .p1-val { color: var(--neon-green); text-shadow: var(--glow-green); }
+  .vs-final-scores .p2-val { color: var(--neon-red); text-shadow: 0 0 10px var(--neon-red); }
+  .vs-vs-badge {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1.2rem; font-weight: 900;
+    color: var(--neon-yellow); text-shadow: var(--glow-yellow);
+  }
+  .vs-btn-row { display: flex; gap: 10px; }
+  .vs-timer-badge {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.9rem;
+    color: rgba(255,255,255,0.4);
+    letter-spacing: 0.1em;
+  }
+
+  /* Menu mode buttons */
+  .mode-row { display: flex; gap: 8px; }
+  .mode-btn {
+    flex: 1; padding: 12px 0;
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.85rem; font-weight: 700;
+    letter-spacing: 0.1em;
+    border-radius: 8px;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-transform: uppercase;
+  }
+  .mode-btn.solo {
+    border: 2px solid var(--neon-cyan);
+    background: rgba(0,229,255,0.08);
+    color: var(--neon-cyan);
+  }
+  .mode-btn.solo:hover { background: rgba(0,229,255,0.2); box-shadow: var(--glow-cyan); transform: scale(1.02); }
+  .mode-btn.versus {
+    border: 2px solid var(--neon-red);
+    background: rgba(255,23,68,0.08);
+    color: var(--neon-red);
+  }
+  .mode-btn.versus:hover { background: rgba(255,23,68,0.2); box-shadow: 0 0 20px rgba(255,23,68,0.4); transform: scale(1.02); }
+
+  /* P2 key hint bar in menu */
+  .p2-key-hint {
+    font-size: 0.65rem; color: rgba(255,23,68,0.6);
+    text-align: center; letter-spacing: 0.08em;
+    padding: 4px 0 0;
+  }
+
+  /* Versus pause overlay */
+  #vs-pause-overlay {
+    position: absolute; inset: 0;
+    background: rgba(5,8,16,0.85);
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    gap: 16px;
+    z-index: 55;
+    backdrop-filter: blur(6px);
+    opacity: 0; pointer-events: none;
+    transition: opacity 0.3s;
+  }
+  #vs-pause-overlay.show { opacity: 1; pointer-events: all; }
+  .vs-pause-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 3rem; font-weight: 900;
+    color: var(--neon-cyan); text-shadow: var(--glow-cyan);
+    letter-spacing: 0.2em;
+  }
+  .vs-pause-hint { color: rgba(255,255,255,0.45); font-size: 0.8rem; letter-spacing: 0.1em; }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="bg-grid"></div>
+
+  <!-- MENU SCREEN -->
+  <div id="menu-screen" class="screen">
+    <div class="game-title">WORD<span>FALL</span></div>
+
+    <div class="glass-panel">
+      <div>
+        <div class="section-label">Difficulty</div>
+        <div class="diff-row">
+          <button class="diff-btn" data-diff="easy">EASY</button>
+          <button class="diff-btn active" data-diff="medium">MEDIUM</button>
+          <button class="diff-btn" data-diff="hard">HARD</button>
+        </div>
+      </div>
+      <div class="slider-row">
+        <div class="slider-header">
+          <div class="section-label">Fall Speed</div>
+          <div class="speed-val" id="speed-val">5</div>
+        </div>
+        <input type="range" id="speed-slider" min="1" max="10" value="5">
+      </div>
+      <div class="mode-row">
+        <button class="mode-btn solo" id="start-btn">Solo</button>
+        <button class="mode-btn versus" id="versus-btn">VS 2P</button>
+      </div>
+      <div class="p2-key-hint">P2 uses Bluetooth keyboard · configure in settings above</div>
+    </div>
+
+    <div class="glass-panel" id="kb-panel">
+      <div class="section-label">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" style="vertical-align:middle;margin-right:4px;"><rect x="2" y="6" width="20" height="13" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M8 14h8"/></svg>
+        Bluetooth Keyboard
+      </div>
+
+      <div class="kb-status-row">
+        <div class="kb-dot online" id="kb-dot"></div>
+        <div class="kb-status-text" id="kb-status-text">Ready — external keyboard detected</div>
+      </div>
+
+      <div class="kb-layout-row">
+        <button class="kb-layout-btn active" data-layout="qwerty">QWERTY</button>
+        <button class="kb-layout-btn" data-layout="dvorak">DVORAK</button>
+        <button class="kb-layout-btn" data-layout="azerty">AZERTY</button>
+      </div>
+
+      <div class="kb-map-list" id="kb-map-list">
+        <div class="kb-map-row">
+          <div class="kb-map-action">Clear input</div>
+          <div class="kb-map-arrow">←</div>
+          <div class="kb-map-key" data-action="clear">ENTER</div>
+        </div>
+        <div class="kb-map-row">
+          <div class="kb-map-action">Pause / Resume</div>
+          <div class="kb-map-arrow">←</div>
+          <div class="kb-map-key" data-action="pause">ESC</div>
+        </div>
+        <div class="kb-map-row">
+          <div class="kb-map-action">Confirm / Save</div>
+          <div class="kb-map-arrow">←</div>
+          <div class="kb-map-key" data-action="confirm">SPACE</div>
+        </div>
+      </div>
+
+      <div class="kb-reset-row">
+        <button class="kb-ctrl-btn" id="kb-reset-btn">RESET DEFAULTS</button>
+      </div>
+      <div class="kb-hint-bar">Click a key to rebind — any key accepted</div>
+    </div>
+
+    <div class="glass-panel menu-lb">
+      <div class="section-label">Leaderboard</div>
+      <div id="menu-lb-list"></div>
+    </div>
+  </div>
+
+  <!-- GAME SCREEN -->
+  <div id="game-screen" class="screen hidden">
+    <div id="hud">
+      <div class="hud-block">
+        <div class="hud-label">Score</div>
+        <div class="hud-val" id="hud-score-val">0</div>
+      </div>
+      <div class="hud-block" style="align-items:center;">
+        <div class="hud-label">Level</div>
+        <div class="hud-val" id="hud-level-val">1</div>
+      </div>
+      <div class="hud-block" style="align-items:flex-end;">
+        <div class="hud-label">Lives</div>
+        <div class="lives-row" id="lives-row">
+          <svg class="life-icon" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <svg class="life-icon" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          <svg class="life-icon" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+        </div>
+      </div>
+    </div>
+    <div class="hud-block" style="position:absolute;top:16px;left:50%;transform:translateX(-50%);align-items:center;">
+      <div class="hud-label">Combo</div>
+      <div class="hud-val" id="hud-combo-val" style="font-size:1rem;">x1</div>
+      <div class="combo-bar" id="combo-bar" style="width:0%"></div>
+    </div>
+    <div class="hud-block" style="position:absolute;top:16px;right:24px;align-items:flex-end;">
+      <div class="hud-label">Time</div>
+      <div class="hud-val" id="hud-time-val" style="font-size:1rem;">0:00</div>
+    </div>
+
+    <div id="word-area"></div>
+    <div id="danger-zone"></div>
+
+    <div id="input-area">
+      <input type="text" id="typing-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type here...">
+    </div>
+
+    <div id="screen-flash"></div>
+    <div id="levelup-banner">LEVEL UP!</div>
+
+    <div id="pause-overlay" class="hidden">
+      <div class="pause-title">PAUSED</div>
+      <div class="pause-hint">Press ESC to resume</div>
+    </div>
+  </div>
+
+  <!-- VERSUS (2P) SCREEN -->
+  <div id="versus-screen" class="screen hidden">
+    <!-- P1 LEFT PANE -->
+    <div class="vs-pane p1">
+      <div class="pane-header">
+        <div class="pane-title">P1 · YOU</div>
+        <div class="pane-score" id="p1-score">0</div>
+      </div>
+      <div class="pane-hud">
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Lives</div>
+          <div class="pane-lives" id="p1-lives">
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#00ff9d"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#00ff9d"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#00ff9d"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+        </div>
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Combo</div>
+          <div class="pane-hud-val" id="p1-combo" style="color:var(--neon-green);">x1</div>
+          <div class="pane-combo-bar" id="p1-combo-bar" style="width:0%;background:linear-gradient(90deg,var(--neon-green),var(--neon-cyan));"></div>
+        </div>
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Level</div>
+          <div class="pane-hud-val" id="p1-level" style="color:var(--neon-cyan);">1</div>
+        </div>
+      </div>
+      <div class="pane-word-area" id="p1-word-area"></div>
+      <div class="pane-danger"></div>
+      <div class="pane-input-area">
+        <input type="text" class="pane-typing-input" id="p1-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="Type here...">
+      </div>
+    </div>
+
+    <!-- P2 RIGHT PANE -->
+    <div class="vs-pane p2">
+      <div class="pane-header">
+        <div class="pane-title">P2 · BT KEYBOARD</div>
+        <div class="pane-score" id="p2-score">0</div>
+      </div>
+      <div class="pane-hud">
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Lives</div>
+          <div class="pane-lives" id="p2-lives">
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+            <svg class="pane-life" viewBox="0 0 24 24" fill="#ff1744"><path d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"/></svg>
+          </div>
+        </div>
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Combo</div>
+          <div class="pane-hud-val" id="p2-combo" style="color:var(--neon-red);">x1</div>
+          <div class="pane-combo-bar" id="p2-combo-bar" style="width:0%;background:linear-gradient(90deg,#ff1744,#ff6d00);"></div>
+        </div>
+        <div class="pane-hud-item">
+          <div class="pane-hud-label">Level</div>
+          <div class="pane-hud-val" id="p2-level" style="color:var(--neon-cyan);">1</div>
+        </div>
+      </div>
+      <div class="pane-word-area" id="p2-word-area"></div>
+      <div class="pane-danger"></div>
+      <div class="pane-input-area">
+        <input type="text" class="pane-typing-input" id="p2-input" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" placeholder="BT Keyboard...">
+      </div>
+    </div>
+
+    <!-- Center divider -->
+    <div class="vs-divider">
+      <div class="vs-label">VS</div>
+      <div class="vs-hint">P2: connect BT keyboard<br>Type to destroy words</div>
+    </div>
+
+    <!-- Screen flash -->
+    <div id="vs-screen-flash"></div>
+
+    <!-- Level up banner -->
+    <div id="vs-levelup-banner">LEVEL UP!</div>
+
+    <!-- Pause overlay -->
+    <div id="vs-pause-overlay">
+      <div class="vs-pause-title">PAUSED</div>
+      <div class="vs-pause-hint">ESC to resume · P2 ESC to clear</div>
+    </div>
+
+    <!-- Game over overlay -->
+    <div id="vs-gameover">
+      <div class="vs-winner-title" id="vs-winner-title">P1 WINS!</div>
+      <div class="vs-final-scores">
+        <div class="vs-final-score">
+          <div class="vs-final-score-label">P1</div>
+          <div class="vs-final-score-val p1-val" id="vs-p1-final">0</div>
+        </div>
+        <div class="vs-vs-badge">VS</div>
+        <div class="vs-final-score">
+          <div class="vs-final-score-label">P2</div>
+          <div class="vs-final-score-val p2-val" id="vs-p2-final">0</div>
+        </div>
+      </div>
+      <div class="vs-timer-badge" id="vs-final-time">—</div>
+      <div class="vs-btn-row">
+        <button class="go-btn green" id="vs-play-again-btn">REMATCH</button>
+        <button class="go-btn" id="vs-menu-btn">MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- GAME OVER SCREEN -->
+  <div id="gameover-screen" class="screen hidden">
+    <div class="go-title">GAME OVER</div>
+    <div class="final-score-label">Final Score</div>
+    <div class="final-score-val" id="go-score">0</div>
+    <div class="final-stats">
+      <div>Level <span id="go-level">1</span></div>
+      <div>Time <span id="go-time">0:00</span></div>
+      <div>Words <span id="go-words">0</span></div>
+    </div>
+    <div class="glass-panel" style="min-width:340px;">
+      <div class="section-label">Save Score</div>
+      <div class="name-input-row">
+        <input type="text" id="go-name-input" maxlength="12" placeholder="Your name..." autocomplete="off">
+        <button class="save-btn" id="save-score-btn">SAVE</button>
+      </div>
+    </div>
+    <div class="rank-row">
+      <button class="go-btn green" id="play-again-btn">PLAY AGAIN</button>
+      <button class="go-btn" id="menu-btn">MENU</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ===== CHINESE DICTIONARY =====
+const CN = {
+  // EASY
+  ace:'尖顶尖',add:'添加',age:'年龄',air:'空气',ant:'蚂蚁',ape:'猿',arm:'手臂',art:'艺术',ask:'问',bad:'坏的',bag:'包',bar:'酒吧',bat:'蝙蝠',bay:'海湾',bed:'床',bee:'蜜蜂',beg:'乞求',bet:'打赌',bid:'出价',big:'大的',bin:'箱子',bit:'一点',bow:'弓',box:'盒子',boy:'男孩',bud:'芽',bug:'虫子',bus:'公交车',but:'但是',buy:'买',cab:'出租车',can:'能',cap:'帽子',car:'汽车',cat:'猫',cob:'玉米棒',cod:'鳕鱼',cop:'警察',cow:'奶牛',cry:'哭',cub:'幼崽',cup:'杯子',cut:'切',dad:'爸爸',dam:'水坝',day:'天',den:'兽穴',dew:'露水',did:'做',die:'死',dig:'挖',dim:'暗淡',dip:'蘸',dog:'狗',dot:'点',dry:'干',dub:'配音',dud:'不中用的',due:'到期的',dug:'挖',dye:'染色',ear:'耳朵',eat:'吃',eel:'鳗鱼',egg:'蛋',ego:'自我',elm:'榆树',emu:'鸸鹋',end:'结束',era:'时代',eve:'前夕',eye:'眼睛',fab:'极好的',fad:'时尚',fan:'粉丝',far:'远的',fat:'胖',fax:'传真',fed:'喂养',fee:'费用',few:'少的',fig:'无花果',fin:'鱼鳍',fir:'冷杉',fit:'合适',fix:'修理',fly:'飞',foe:'敌人',fog:'雾',for:'为了',fox:'狐狸',fry:'炸',fun:'乐趣',fur:'毛皮',gag:'塞口',gap:'差距',gas:'气体',gel:'凝胶',gem:'宝石',get:'得到',gig:'演出',gin:'杜松子',god:'神',got:'得到',gum:'口香糖',gun:'枪',gut:'内脏',guy:'家伙',gym:'健身房',had:'有',ham:'火腿',has:'有',hat:'帽子',hay:'干草',hem:'边',hen:'母鸡',her:'她',hid:'藏',him:'他',hip:'臀部',his:'他的',hit:'击中',hob:'壁炉架',hog:'猪',hop:'跳跃',hot:'热的',how:'怎么',hub:'中心',hue:'色调',hug:'拥抱',hum:'哼唱',hut:'小屋',ice:'冰',icy:'冰冷的',ill:'生病的',imp:'小鬼',ink:'墨水',inn:'客栈',ion:'离子',ire:'怒火',irk:'使厌倦',its:'它的',ivy:'常春藤',jab:'戳',jag:'锯齿',jam:'果酱',jar:'罐子',jaw:'下巴',jay:'松鸦',jet:'喷气',jig:'快步舞',job:'工作',jog:'慢跑',jot:'匆匆记下',joy:'欢乐',jug:'壶',jut:'突出',keg:'小桶',ken:'视野',key:'钥匙',kid:'小孩',kin:'亲戚',kit:'工具包',lab:'实验室',lad:'男孩',lag:'落后',lap:'膝盖',law:'法律',lay:'放置',led:'引导',leg:'腿',let:'让',lid:'盖子',lie:'躺',lip:'嘴唇',lit:'点燃',log:'日志',lop:'砍',lot:'很多',low:'低的',lug:'拖',mad:'疯狂',man:'男人',map:'地图',mat:'垫子',max:'最大',may:'可能',men:'男人们',met:'遇见',mid:'中间',mix:'混合',mob:'暴民',mom:'妈妈',mop:'拖把',mow:'割草',mud:'泥',mug:'马克杯',mum:'妈妈',nab:'逮捕',nag:'唠叨',nap:'小睡',net:'网',new:'新的',nib:'笔尖',nil:'零',nip:'掐',nit:'虱卵',nod:'点头',nor:'也不',not:'不',now:'现在',nub:'小块',nun:'修女',nut:'坚果',oak:'橡树',oar:'桨',oat:'燕麦',odd:'奇怪的',ode:'颂歌',off:'关',oft:'经常',oil:'油',old:'老的',one:'一',opt:'选择',orb:'球体',ore:'矿石',our:'我们的',out:'出',owe:'欠',owl:'猫头鹰',own:'自己的',pad:'垫',pal:'朋友',pan:'平底锅',par:'标准',pat:'轻拍',paw:'爪子',pay:'支付',pea:'豌豆',peg:'挂钩',pen:'钢笔',pep:'活力',per:'每',pet:'宠物',pew:'长椅',pie:'派',pig:'猪',pin:'别针',pit:'坑',ply:'层',pod:'豆荚',pop:'流行',pot:'锅',pro:'专业人士',pry:'撬',pub:'酒吧',pug:'哈巴狗',pun:'双关',pup:'幼犬',pus:'脓',put:'放',rad:'激进',rag:'破布',ram:'公羊',ran:'跑',rap:'说唱',rat:'老鼠',raw:'生的',ray:'光线',red:'红色',ref:'裁判',rep:'代表',rib:'肋骨',rid:'摆脱',rig:'装配',rim:'边缘',rip:'撕',rob:'抢劫',rod:'杆',roe:'鱼子',rot:'腐烂',row:'排',rub:'擦',rug:'地毯',rum:'朗姆酒',run:'跑',rut:'车辙',rye:'黑麦',sac:'囊',sad:'悲伤',sag:'下垂',sap:'树液',sat:'坐',saw:'锯',say:'说',sea:'海',set:'设置',sew:'缝',she:'她',shy:'害羞',sin:'罪',sip:'小口喝',sir:'先生',sis:'姐妹',sit:'坐',six:'六',ski:'滑雪',sky:'天空',sly:'狡猾',sob:'抽泣',sod:'草皮',son:'儿子',sop:'湿透的',sot:'酒鬼',sow:'播种',soy:'大豆',spa:'水疗',spy:'间谍',sty:'猪圈',sub:'潜艇',sue:'起诉',sum:'总和',sun:'太阳',sup:'晚饭',tab:'标签',tad:'少量',tag:'标签',tan:'棕褐色',tap:'轻拍',tar:'焦油',tax:'税',tea:'茶',ten:'十',the:'定冠词',thy:'你的',tic:'抽搐',tie:'领带',tin:'锡',tip:'尖端',tit:'山雀',toe:'脚趾',tog:'穿',ton:'吨',too:'也',top:'顶部',tot:'幼儿',tow:'拖',toy:'玩具',try:'尝试',tub:'浴缸',tug:'拖',tun:'大桶',two:'二',ugh:'呃',undo:'撤销',urn:'骨灰盒',use:'使用',van:'货车',vat:'大桶',vet:'兽医',via:'经由',vie:'竞争',vim:'精力',vow:'誓言',wad:'一团',wag:'摇摆',war:'战争',was:'是',wax:'蜡',way:'路',web:'网',wed:'结婚',wee:'极小的',wet:'湿',who:'谁',why:'为什么',wig:'假发',win:'赢',wit:'智慧',woe:'悲伤',wok:'炒锅',won:'赢',woo:'追求',wow:'哇',yak:'牦牛',yam:'山药',yap:'狂吠',yaw:'偏航',yea:'是',yen:'日元',yes:'是',yet:'还',yew:'紫杉',yin:'阴',you:'你',zap:'击败',zed:'Z',zen:'禅',zig:'之字形',zip:'拉链',zit:'青春痘',zoo:'动物园',
+  // MEDIUM
+  about:'关于',above:'上面',abuse:'虐待',actor:'演员',acute:'急性的',admit:'承认',adopt:'采用',adult:'成人',after:'之后',again:'再次',agent:'代理人',agree:'同意',ahead:'向前',alarm:'警报',album:'专辑',alert:'警报',alike:'相似',alive:'活着',allow:'允许',alone:'独自',along:'沿着',alter:'改变',amber:'琥珀',amend:'修正',among:'在...中',ample:'充足的',angel:'天使',anger:'愤怒',angle:'角度',angry:'生气的',apart:'分开',apple:'苹果',apply:'申请',arena:'竞技场',argue:'争论',arise:'出现',armor:'盔甲',aroma:'香气',array:'数组',arrow:'箭头',aside:'在旁边',asset:'资产',atlas:'地图集',audio:'音频',audit:'审计',avoid:'避免',awake:'醒来',award:'奖项',aware:'意识到的',awful:'可怕的',bacon:'培根',badge:'徽章',badly:'差',baker:'面包师',basic:'基本的',basin:'盆地',basis:'基础',batch:'批次',beach:'海滩',beard:'胡须',beast:'野兽',begin:'开始',being:'存在',belly:'腹部',below:'下面',bench:'长凳',berry:'浆果',birth:'出生',black:'黑色',blade:'刀片',blame:'责备',blank:'空白的',blast:'爆炸',blaze:'火焰',bleed:'流血',blend:'混合',bless:'祝福',blind:'盲的',blink:'眨眼',bliss:'极乐',block:'块',blond:'金发',blood:'血液',bloom:'开花',blown:'被吹',board:'板',boast:'自夸',bonus:'奖金',booth:'电话亭',bound:'跳跃',brain:'大脑',brake:'刹车',brand:'品牌',brass:'黄铜',brave:'勇敢',bread:'面包',break:'休息',breed:'繁殖',brick:'砖',bride:'新娘',brief:'简短的',bring:'带来',broad:'宽广',broke:'破产',brook:'小溪',broom:'扫帚',brown:'棕色',brush:'刷子',build:'建造',built:'建造',bunch:'串',burst:'爆发',buyer:'买家',cable:'电缆',cache:'缓存',camel:'骆驼',candy:'糖果',cargo:'货物',carry:'携带',carve:'雕刻',catch:'抓住',cause:'原因',cease:'停止',chain:'链条',chair:'椅子',chaos:'混乱',charm:'魅力',chart:'图表',chase:'追逐',cheap:'便宜的',check:'检查',cheek:'脸颊',cheer:'欢呼',chess:'国际象棋',chest:'胸部',chief:'首领',child:'孩子',chill:'寒冷',china:'中国',choir:'合唱团',chord:'和弦',chose:'选择',chunk:'大块',civic:'公民的',civil:'公民的',claim:'声称',clamp:'夹子',clash:'冲突',clasp:'扣子',class:'班级',clean:'清洁',clear:'清晰的',clerk:'职员',click:'点击',cliff:'悬崖',climb:'爬',cling:'依附',cloak:'斗篷',clock:'时钟',clone:'克隆',close:'关闭',cloth:'布',cloud:'云',clown:'小丑',coach:'教练',coast:'海岸',colon:'冒号',color:'颜色',comet:'彗星',comic:'漫画',coral:'珊瑚',couch:'沙发',cough:'咳嗽',count:'数',court:'法庭',cover:'覆盖',crack:'裂缝',craft:'工艺',crane:'起重机',crash:'崩溃',crawl:'爬行',crazy:'疯狂的',cream:'奶油',creek:'小溪',creep:'爬行',crest:'顶峰',crisp:'脆的',cross:'交叉',crowd:'人群',crown:'王冠',crude:'粗鲁',cruel:'残忍',crush:'压碎',cubic:'立方',curve:'曲线',cycle:'循环',daily:'每天',dairy:'乳制品',dance:'跳舞',datum:'数据',dealt:'处理',death:'死亡',debut:'首演',decay:'腐烂',decor:'装饰',decoy:'诱饵',delay:'延迟',delta:'三角洲',dense:'稠密',depot:'仓库',depth:'深度',derby:'赛马',deter:'阻止',devil:'魔鬼',diary:'日记',digit:'数字',diner:'食客',dirty:'脏',disco:'迪斯科',ditch:'沟渠',diver:'潜水员',dizzy:'头晕',donor:'捐赠者',donut:'甜甜圈',doubt:'怀疑',dough:'生面团',dozen:'一打',draft:'草稿',drain:'排水',drama:'戏剧',drank:'喝',drape:'披挂',drawn:'画',dread:'恐惧',dream:'梦想',dress:'裙子',dried:'干的',drift:'漂流',drill:'钻',drink:'喝',drive:'驾驶',drown:'溺水',drunk:'喝醉',dryer:'烘干机',dwell:'居住',dying:'垂死',eager:'渴望',eagle:'鹰',early:'早的',earth:'地球',eater:'食者',ebony:'乌木',edges:'边缘',eight:'八',elbow:'肘',elder:'年长的',elect:'选举',elite:'精英',elude:'逃避',email:'邮件',ember:'余烬',empty:'空的',enact:'制定',endow:'资助',enemy:'敌人',enjoy:'享受',enter:'进入',entry:'入口',equal:'平等的',equip:'装备',erase:'擦除',erode:'侵蚀',error:'错误',essay:'论文',ethic:'伦理',evade:'逃避',event:'事件',every:'每个',exact:'精确',exalt:'提升',excel:'擅长',exile:'流放',exist:'存在',extra:'额外的',fable:'寓言',faced:'面对',facet:'方面',faint:'晕倒',fairy:' fairy',faith:'信仰',false:'假的',fancy:'花哨',fatal:'致命的',fatty:'脂肪的',fault:' fault',favor:' favor',feast:'盛宴',fence:'栅栏',ferry:'渡船',fetch:'取',fever:'发烧',fiber:'纤维',field:'领域',fiery:'炽热的',fifth:'第五',fifty:'五十',fight:'战斗',final:'最后的',first:'第一',fixed:'固定的',flair:'天赋',flame:'火焰',flank:'侧翼',flare:'闪光',flash:'闪光',flask:'烧瓶',fleet:'舰队',flesh:'肉',float:'漂浮',flock:'鸟群',flood:'洪水',floor:'地板',flora:'植物群',flour:'面粉',flown:'飞',fluid:'液体',flung:'扔',flush:'冲洗',flute:'长笛',focal:'焦点的',focus:'聚焦',foggy:'有雾',folks:'人们',folly:'愚蠢',force:'力量',forge:'锻造',forgo:'放弃',forth:'向前',forty:'四十',forum:'论坛',found:'成立',frame:'框架',frank:'坦率的',fraud:'欺诈',freak:'怪人',fresh:'新鲜的',fried:'炸的',frill:'褶边',frisk:'搜身',front:'前面',frost:'霜',frown:'皱眉',froze:'冻结',fruit:'水果',fully:'完全',fungi:'真菌',funny:'有趣的',fuzzy:'模糊',gauge:'测量',genre:'类型',ghost:'鬼',giant:'巨人',given:'given',giver:'给予者',glare:'眩光',glass:'玻璃',gleam:'闪光',glide:'滑翔',globe:'地球',gloom:'忧郁',glory:'荣耀',gloss:'光泽',glove:'手套',glyph:'字形',going:'进行',grace:'优雅',grade:'年级',grain:'谷物',grand:'宏伟',grant:'授予',grape:'葡萄',graph:'图表',grasp:'抓住',grass:'草',grave:'严肃',gravy:'肉汁',graze:'吃草',great:'伟大的',greed:'贪婪',green:'绿色',greet:'问候',grief:'悲伤',grill:'烤架',grind:'磨碎',groan:'呻吟',groom:'新郎',gross:'总的',group:'组',grove:'小树林',growl:'咆哮',grown:'长大',guard:'警卫',guess:'猜',guest:'客人',guide:'指南',guild:'协会',guilt:'内疚',guise:'伪装',gulch:'峡谷',gust:'阵风',habit:'习惯',handy:'方便的',happy:'快乐',hardy:'耐寒',harsh:'粗糙',haste:'匆忙',hasty:'仓促',hatch:'孵化',haven:'避难所',hazel:'榛子',heart:'心',heath:'荒野',heavy:'重的',hedge:'树篱',hefty:'重的',heist:'抢劫',helix:'螺旋',hello:'你好',hence:'因此',heron:'苍鹭',hinge:'铰链',hippo:'河马',hitch:'搭便车',hobby:'爱好',hoist:'升起',homer:'本垒打',honey:'蜂蜜',honor:'荣誉',horde:'群',horny:'多角的',horse:'马',hotel:'酒店',hound:'猎犬',house:'房子',hover:'悬停',human:'人类',humid:'潮湿',humor:'幽默',hunch:'预感',hurry:'匆忙',hyper:'亢奋',ideal:'理想的',image:'图像',imply:'暗示',inbox:'收件箱',incur:'招致',index:'索引',indie:'独立',inert:'惰性',infer:'推断',inner:'内部',input:'输入',inter:'在...之间',intro:'介绍',ionic:'离子的',irate:'愤怒',irony:'讽刺',issue:'问题',ivory:'象牙',jazzy:'花哨',jelly:'果冻',jerky:'牛肉干',jewel:'珠宝',joint:'关节',joker:'爱开玩笑的人',jolly:'愉快的',joust:'比武',judge:'法官',juice:'果汁',juicy:'多汁的',jumbo:'巨大的',jumpy:'跳跃的',juror:'陪审员',karma:'业力',kayak:'皮划艇',kebab:'烤肉串',keeps:'保持',khaki:'卡其色',kinky:'古怪',kiosk:'亭子',knack:'技巧',knead:'揉',kneel:'跪下',knelt:'跪下',knife:'刀',knock:'敲',knoll:'圆丘',known:'已知',label:'标签',labor:'劳动',laden:'满载的',ladle:'勺子',lager:'淡啤酒',lance:'长矛',large:'大的',laser:'激光',latch:'门闩',later:'后来',latex:'乳胶',laugh:'笑',layer:'层',leach:'沥滤',leafy:'多叶的',learn:'学习',lease:'租约',leash:'皮带',least:'最少',leave:'离开',ledge:'壁架',legal:'合法的',lemon:'柠檬',lemur:'狐猴',level:'水平',lever:'杠杆',light:'光',lilac:'丁香',limbo:' limbo',limit:'限制',liner:'班轮',linen:'亚麻布',lingo:'术语',lipid:'脂质',liver:'肝脏',llama:'羊驼',local:'当地的',lodge:'小屋',lofty:'崇高的',logic:'逻辑',login:'登录',loose:'松的',lorry:'卡车',loser:'失败者',lousy:'糟糕',lover:'恋人',lower:'降低',loyal:'忠诚',lucid:'清晰的',lucky:'幸运',lunar:'月球的',lunch:'午餐',lunge:'冲刺',lusty:'精力充沛',lyric:'歌词',macho:'大男子',macro:'宏',magic:'魔法',major:'主要的',maker:'制造者',mango:'芒果',mania:'狂热',manor:'庄园',maple:'枫树',march:'行军',marry:'结婚',marsh:'湿地',match:'比赛',mayor:'市长',mealy:'粉状的',meant:'意味着',meaty:'肉的',medal:'奖牌',media:'媒体',melee:'混战',melon:'瓜',mercy:'仁慈',merge:'合并',merit:'优点',merry:'愉快的',messy:'凌乱',metal:'金属',meter:'米',midst:'中间',might:'可能',mimic:'模仿',mince:'切碎',miner:'矿工',minor:'次要的',minus:'减',mirth:'欢乐',misty:'有雾',mixed:'混合',mixer:'搅拌机',model:'模型',modem:'调制解调器',moist:'潮湿',moldy:'发霉',money:'钱',month:'月',moody:'情绪化',moose:'驼鹿',moral:'道德',morph:'变形',mossy:'苔藓',motel:'汽车旅馆',motor:'发动机',motto:'座右铭',mould:'模具',mount:'山',mourn:'哀悼',mouse:'老鼠',mouth:'嘴',mover:'移动者',movie:'电影',muddy:'泥泞',mural:'壁画',murky:'阴暗',music:'音乐',musty:'发霉',muted:'静音',myths:'神话',naive:'天真的',naked:'裸的',nasty:'肮脏',naval:'海军的',navel:'肚脐',needs:'需要',nerve:'神经',never:'从不',newer:'更新',newly:'新近',nexus:'联系',niche:'生态位',night:'夜晚',ninth:'第九',noble:'贵族',noisy:'嘈杂',north:'北',notch:'凹口',noted:'著名的',novel:'小说',nudge:'轻推',nurse:'护士',nutty:'多坚果',nylon:'尼龙',oasis:'绿洲',occur:'发生',ocean:'海洋',oddly:'奇怪',offal:'内脏',offer:'提供',often:'经常',olive:'橄榄',omega:'欧米茄',onset:'开始',opera:'歌剧',optic:'光学的',orbit:'轨道',order:'命令',organ:'器官',other:'其他',ought:'应该',ounce:'盎司',outdo:'胜过',outer:'外部',outgo:'支出',owing:'由于',owner:'主人',oxide:'氧化物',ozone:'臭氧',paced:'踱步',paint:'画',panda:'熊猫',panel:'面板',panic:'恐慌',paper:'纸',party:'派对',pasta:'意大利面',paste:'糊',pasty:'苍白的',patch:'补丁',patio:'露台',pause:'暂停',payee:'收款人',peace:'和平',peach:'桃子',pearl:'珍珠',pedal:'踏板',penny:'便士',perch:'栖息',peril:'危险',perky:'得意的',pesky:'讨厌',petal:'花瓣',petty:'琐碎的',phase:'阶段',phone:'电话',photo:'照片',piano:'钢琴',piece:'块',pilot:'飞行员',pinch:'捏',piney:'松树味',pious:'虔诚',pitch:'音高',pithy:'精炼的',pixel:'像素',pizza:'披萨',place:'地方',plaid:'格子呢',plain:'平原',plane:'飞机',plank:'木板',plant:'植物',plate:'盘子',plaza:'广场',plead:'恳求',pleat:'褶',plier:'钳子',pluck:'拔',plumb:'垂直',plump:'丰满',plunk:'重重放下',plush:'豪华',poach:'水煮',point:'点',poise:'平衡',poker:'扑克',polar:'极地的',polka:'波尔卡',polyp:'息肉',poppy:'罂粟',porch:'门廊',poser:'装腔作势',posit:'假设',posse:'一群人',pouch:'小袋',pound:'英镑',power:'力量',prank:'恶作剧',prawn:'对虾',press:'按',price:'价格',pride:'骄傲',prime:'主要的',print:'打印',prior:'先前的',prism:'棱镜',privy:'隐私',prize:'奖品',probe:'探测',promo:'促销',prone:'俯卧',proof:'证明',prose:'散文',proud:'骄傲',prove:'证明',prowl:'潜行',proxy:'代理',prude:'正经',prune:'李子干',psalm:'诗篇',pubic:'公共',pulse:'脉搏',punch:'拳',pupil:'学生',puppy:'小狗',purge:'净化',purse:'钱包',pushy:'固执',quack:'鸭叫',quail:'鹌鹑',quake:'地震',qualm:'疑虑',quart:'夸脱',queen:'女王',query:'查询',quest:'探索',queue:'队列',quick:'快',quiet:'安静的',quilt:'被子',quirk:'怪癖',quota:'配额',quote:'引用',rabbi:'拉比',racer:'赛车手',radar:'雷达',radio:'收音机',rainy:'下雨',raise:'提高',rally:'集会',ranch:'大农场',range:'范围',rapid:'快速',rarer:'更稀有',raspy:'沙哑',ratio:'比率',raven:'乌鸦',rayon:'人造丝',reach:'达到',react:'反应',ready:'准备好',realm:'领域',rebel:'叛逆',recap:'概括',refer:'指',rehab:'康复',reign:'统治',relax:'放松',relay:'接力',relic:'遗物',remit:'汇款',renew:'续期',repay:'偿还',reply:'回复',rerun:'重播',reset:'重置',resin:'树脂',retro:'复古',rhino:'犀牛',rhyme:'韵',rider:'骑手',ridge:'山脊',rifle:'步枪',right:'正确的',rigid:'严格',rigor:'严谨',rinse:'冲洗',ripen:'成熟',risky:'危险',ritzy:'豪华',rival:'竞争对手',river:'河流',rivet:'铆钉',roach:'蟑螂',roast:'烤',robin:'知更鸟',robot:'机器人',rocky:'岩石',rodeo:'牛仔竞技',rogue:'流氓',roman:'罗马',roost:'栖息',rough:'粗糙',round:'圆',route:'路线',rover:'流浪者',rowdy:'吵闹',royal:'皇家的',rugby:'橄榄球',ruler:'尺子',rumba:'伦巴',rumor:'谣言',rural:'农村',rusty:'生锈',sadly:'悲伤',safer:'更安全',saint:'圣人',salad:'沙拉',salon:'沙龙',salsa:'莎莎舞',salty:'咸',salve:'药膏',sandy:'沙色',saner:'更理智',sapid:'有味道',sassy:'无礼',satin:'缎子',satyr:'森林之神',sauce:'酱汁',saucy:'无礼',sauna:'桑拿',saute:'炒',savor:'品味',savvy:'懂行的',scald:'烫伤',scale:'规模',scalp:'头皮',scamp:'小流氓',scant:'不足',scare:'惊吓',scarf:'围巾',scary:'可怕',scene:'场景',scent:'气味',scold:'责骂',scoop:'舀',scope:'范围',score:'得分',scorn:'轻蔑',scout:'侦察',scowl:'怒视',scrap:'废料',screw:'螺丝',scrub:'擦洗',seams:'接缝',sedan:'轿车',seedy:'下流的',segue:'过渡',seize:'抓住',sense:'感觉',serum:'血清',serve:'服务',setup:'设置',seven:'七',sever:'切断',sewer:'下水道',shade:'阴影',shady:'阴暗',shaft:'轴',shake:'摇',shaky:'摇晃',shall:'将',shame:'羞耻',shank:'胫',shape:'形状',shard:'碎片',share:'分享',shark:'鲨鱼',sharp:'锐利',shave:'剃须',shawl:'披肩',shear:'剪',sheen:'光泽',sheep:'羊',sheer:'纯粹的',sheet:'床单',shelf:'架子',shell:'壳',shift:'转移',shine:'发光',shiny:'闪亮',shire:'郡',shirk:'逃避',shirt:'衬衫',shock:'震惊',shook:'摇动',shoot:'射击',shore:'海岸',short:'短的',shout:'喊',shove:'推',shown:'显示',showy:'花哨',shrub:'灌木',shrug:'耸肩',shuck:'剥壳',shunt:'转轨',siege:'围攻',sight:'视力',sigma:'西格玛',silky:'丝绸般',silly:'愚蠢',since:'自从',sinew:'腱',singe:'烧焦',siren:'警报',sissy:'胆小鬼',sixth:'第六',sixty:'六十',skate:'滑冰',skier:'滑雪者',skill:'技能',skimp:'节省',skirt:'裙子',skull:'头骨',skunk:'臭鼬',slack:'松懈',slain:'被杀',slang:'俚语',slant:'倾斜',slash:'斜杠',slate:'板岩',slave:'奴隶',sleek:'光滑',sleep:'睡觉',sleet:'雨夹雪',slept:'睡',slice:'切片',slick:'光滑',slide:'滑动',slime:'粘液',slimy:'粘糊糊',sling:'吊带',slink:'偷偷摸摸',slope:'斜坡',slosh:'晃动',sloth:'树懒',slump:'暴跌',slung:'抛',slurp:'发出声音',smack:'耳光',small:'小',smart:'聪明',smash:'粉碎',smear:'涂抹',smell:'闻',smelt:'冶炼',smile:'微笑',smirk:'傻笑',smite:'惩罚',smith:'铁匠',smoke:'烟',smoky:'烟熏',snack:'零食',snafu:'混乱',snail:'蜗牛',snake:'蛇',snaky:'蛇形',snare:'陷阱',snarl:'咆哮',sneak:'偷偷摸摸',sneer:'嘲笑',snide:'讽刺',sniff:'嗅',snore:'打鼾',snort:'喷鼻息',snout:'口鼻',snowy:'多雪',snuck:'偷偷摸摸',snuff:'嗅',soapy:'肥皂',sober:'清醒',soggy:'湿透',solar:'太阳',solid:'固体',solve:'解决',sonic:'声音',sorry:'对不起',sought:'寻找',sound:'声音',south:'南',space:'空间',spade:'铁锹',spank:'打屁股',spare:' spare',spark:'火花',spawn:'产卵',speak:'说',spear:'矛',speck:'斑点',speed:'速度',spell:'拼写',spend:'花费',spent:'花费',spice:'香料',spicy:'辣',spied:'窥探',spiel:'长篇大论',spike:'尖峰',spill:'溢出',spine:'脊柱',spiny:'多刺',spoil:'宠坏',spoke:'说',spoof:'戏弄',spook:'吓',spool:'线轴',spoon:'勺子',spore:'孢子',sport:'运动',spout:'喷口',spray:'喷',spree:'狂欢',sprig:'小枝',spunk:'勇气',spurn:'蔑视',squad:'小队',squat:'蹲',squid:'鱿鱼',stack:'堆',staff:'员工',stage:'阶段',stain:'污渍',stair:'楼梯',stake:'赌注',stale:'不新鲜',stalk:'茎',stall:'畜栏',stamp:'邮票',stand:'站立',stank:'发臭',stare:'凝视',stark:'严酷',start:'开始',stash:'藏匿',state:'状态',stave:'木桶板',stead:'替代',steak:'牛排',steal:'偷',steam:'蒸汽',steed:'骏马',steel:'钢',steep:'陡峭',steer:'驾驶',stern:'严厉',stick:'棍',stiff:'僵硬',still:'仍然',sting:'刺痛',stink:'发臭',stint:'限制',stock:'股票',stoic:'斯多葛',stomp:'跺',stone:'石头',stony:'石质',stood:'站立',stool:'凳子',stoop:'俯身',store:'商店',stork:'鹳',storm:'风暴',story:'故事',stout:' stout',stove:'炉子',strap:'带',straw:'稻草',stray:'流浪',strip:' strip',strut:' strut',stuck:'卡住',study:'学习',stuff:'东西',stump:'树桩',stung:'刺',stunk:'发臭',stunt:'特技',style:'风格',suave:'圆滑',sugar:'糖',suite:'套房',sulky:'生闷气',sunny:'阳光',super:'超级',surge:' surge',surly:'粗暴',sushi:'寿司',swamp:'沼泽',swarm:'蜂群',swear:'发誓',sweat:'汗',sweep:'扫',sweet:'甜的',swell:'膨胀',swept:'扫',swift:'快速',swine:'猪',swing:'摇摆',swipe:' swipe',swirl:'旋转',swiss:'瑞士',sword:'剑',swore:'发誓',sworn:'发誓',swung:'摇',synod:'宗教会议',syrup:'糖浆',tabby:'虎斑',table:'桌子',taboo:'禁忌',tacky:'俗气',taffy:'太妃糖',taint:'污染',taken:'拿',taker:'拿者',talon:'爪',tango:'探戈',tangy:'酸',taper:'逐渐',tardy:'迟缓',taste:'味道',tasty:'美味',taunt:'嘲弄',tawny:'黄褐',teach:'教',teary:'含泪',tease:'戏弄',teddy:'泰迪',teeth:'牙齿',tempo:'节奏',tense:'紧张的',tenth:'第十',tepid:'微温',terra:'地球',terse:'简练',testy:'易怒',thank:'谢谢',theft:'盗窃',their:'他们',theme:'主题',there:'那里',these:'这些',thick:'厚',thief:'贼',thigh:'大腿',thing:'东西',think:'想',third:'第三',thorn:'刺',those:'那些',three:'三',threw:'扔',thrift:'节俭',thrill:'激动',thrive:'繁荣',throat:'喉咙',throb:'跳动',throne:'王位',throw:'扔',thumb:'拇指',thump:'重击',tiara:'冕',tidal:'潮汐',tiger:'虎',tight:'紧',tilde:'波浪号',timer:'计时器',timid:'胆怯',tipsy:'微醉',titan:'巨人',title:'标题',toast:'吐司',today:'今天',toddy:'热托迪',token:'代币',tonal:'音调',toner:'碳粉',tonic:'补品',tooth:'牙',topic:'话题',topaz:'托帕斯',torch:'火炬',torso:'躯干',torus:'环面',total:'总',totem:'图腾',touch:'触摸',tough:'艰难',towel:'毛巾',tower:'塔',toxic:'有毒',trace:'痕迹',track:'轨道',tract:'小册子',trade:'贸易',trail:'痕迹',train:'火车',trait:'特征',tramp:'流浪汉',trash:'垃圾',trawl:'拖网',tread:'踩',treat:'对待',trend:'趋势',triad:'三元组',trial:'审判',tribe:'部落',trick:'技巧',tried:'尝试',trill:'颤音',trite:'陈腐',troll:'巨魔',troop:'军队',troth:'忠诚',trout:'鳟鱼',truce:'休战',truck:'卡车',truly:'真的',trump:'王牌',trunk:'树干',trust:'信任',truth:'真相',tryst:'幽会',tuber:'块茎',tulip:'郁金香',tumor:'肿瘤',tuner:'调谐器',tunic:'束腰外衣',turbo:'涡轮',tutor:'导师',tweak:'调整',tweed:'粗花呢',tweet:'推文',twice:'两次',twine:'麻线',twirl:'旋转',twist:'扭',tying:'系',udder:'乳房',ulcer:'溃疡',ultra:' ultra',umbra:'阴影',uncle:'叔叔',uncut:'未切割',under:'下面',undue:'过度',unfed:'未喂',unfit:'不适合',unify:'统一',union:'联盟',unite:'团结',unity:'统一',unlit:'未点亮',unmet:'未满足',unset:'未设置',until:'直到',unwed:'未婚',unzip:'解压',upper:'上面的',upset:'心烦',urban:'城市',urine:'尿',usage:'用法',usher:'引座员',using:'使用',usual:'通常',utter:' utter',vague:'模糊',valid:'有效的',valor:'勇气',value:'价值',valve:'阀门',vapor:'蒸气',vault:'拱顶',vaunt:'吹嘘',vegan:'素食',venom:'毒液',venue:'场所',verge:'边缘',verse:'诗句',vicar:'牧师',video:'视频',vigor:'精力',villa:'别墅',vinyl:'乙烯基',viola:'中提琴',viper:'毒蛇',viral:'病毒',virus:'病毒',visit:'访问',visor:'遮阳板',vista:'景色',vital:'至关重要',vivid:'生动',vixen:'泼妇',vocal:'声音',vodka:'伏特加',vogue:'时尚',voice:'声音',voila:'瞧',vomit:'呕吐',voter:'投票者',vouch:'担保',vowel:'元音',vying:'竞争',wacky:'古怪',wafer:'华夫饼',wager:'赌注',wagon:'四轮马车',waist:'腰',waltz:'华尔兹',warty:'有疣',waste:'浪费',watch:'观看',water:'水',waver:'动摇',weary:'疲倦',weave:'织',wedge:'楔子',weedy:'杂草',weigh:'称重',weird:'奇怪',welsh:'威尔士',wench:'侍女',whack:'重击',whale:'鲸鱼',wharf:'码头',wheat:'小麦',wheel:'轮',where:'哪里',which:'哪个',whiff:'一阵',while:'当',whine:'哀诉',whiny:'爱抱怨',whip:'鞭子',whirl:'旋转',whisk:' whisk',white:'白',whole:'整个',whose:'谁的',widen:'扩大',wider:'更宽',widow:'寡妇',width:'宽度',wield:' wield',wince:'畏缩',winch:'绞盘',windy:'多风',wired:' wired',wiser:'更明智',wispy:'纤细',witch:'巫婆',witty:'机智',woken:'醒来',woman:'女人',women:'妇女',woody:'木本',woozy:'头晕',wordy:'冗长',world:'世界',worry:'担心',worse:'更糟',worst:'最差',worth:'值得',would:'将',wound:'伤口',woven:'织',wrack:'破坏',wrath:'愤怒',wreak:'泄愤',wreck:' wreck',wrest:'拧',wring:'拧',wrist:'手腕',write:'写',wrong:'错误',wrote:'写',wrung:'拧',yacht:'游艇',yearn:'渴望',yeast:'酵母',yield:'产量',young:'年轻',youth:'青年',zebra:'斑马',zesty:'精力充沛',zonal:'区域',
+  // HARD (select key words)
+  ability:'能力',absence:'缺席',academy:'学院',account:'账户',accused:'被告',achieve:'实现',acquire:'获得',address:'地址',advance:'前进',adverse:'不利的',advisor:'顾问',affects:'影响',against:'反对',airline:'航空公司',airport:'机场',alcohol:'酒精',alleged:'所谓的',already:'已经',analyst:'分析师',analyze:'分析',ancient:'古代',another:'另一个',anxiety:'焦虑',anybody:'任何人',applied:'应用',approve:'批准',archive:'存档',article:'文章',artisan:'工匠',assault:'袭击',attract:'吸引',auction:'拍卖',audience:'观众',author:'作者',autonomy:'自主',average:'平均',awesome:'棒极了',backlog:'积压',balance:'平衡',barrier:'障碍',battery:'电池',bearing:'轴承',beating:'殴打',because:'因为',become:'成为',bedroom:'卧室',benefit:'利益',besides:'此外',between:'之间',billion:'十亿',blanket:'毯子',blessing:'祝福',bonfire:'篝火',borough:'自治镇',bracket:'括号',breach:'违反',briefly:'简短',british:'英国',broadly:'广泛',brother:'兄弟',brought:'带来',browser:'浏览器',buffalo:'水牛',builder:'建设者',burden:'负担',burning:'燃烧',cabinet:'内阁',calling:'召唤',camping:'露营',capable:'能够',capital:'首都',captain:'队长',caption:'说明',capture:'捕获',careful:'仔细',carrier:'承运人',cartoon:'漫画',cascade:'级联',catalog:'目录',ceiling:'天花板',central:'中央',century:'世纪',certain:'确定',chamber:'房间',channel:'频道',chapter:'章节',charged:'指控',charity:'慈善',charter:'宪章',checked:'已检查',chicken:'鸡',chronic:'慢性',circuit:'电路',citizen:'公民',claimed:'声称',classic:'经典',cleaned:'清洁',clearly:'明确',climate:'气候',cluster:'集群',coastal:'沿海',coating:'涂层',coconut:'椰子',collect:'收集',college:'大学',combine:'组合',comfort:'舒适',command:'命令',comment:'评论',compact:'紧凑',company:'公司',compare:'比较',compete:'竞争',complex:'复杂',compose:'组成',compute:'计算',concept:'概念',concern:'关心',concert:'音乐会',conduct:'行为',confirm:'确认',connect:'连接',consent:'同意',console:'控制台',contact:'联系',contain:'包含',content:'内容',contest:'竞赛',context:'上下文',control:'控制',convert:'转换',convict:'定罪',correct:'正确',council:'委员会',counter:'柜台',country:'国家',courage:'勇气',covered:'覆盖',cracker:' crackers',crafted:'精心制作',crashed:'崩溃',creator:'创造者',cricket:'板球',criminal:'罪犯',crucial:'关键',crystal:'水晶',culture:'文化',current:'当前',curtain:'窗帘',custody:'监护',customs:'海关',damage:'损害',dancer:'舞者',danger:'危险',darwin:'达尔文',decided:'决定',declare:'宣布',decline:'下降',default:'默认',defense:'防御',deficit:'赤字',defined:'定义',delayed:'延迟',deliver:'交付',density:'密度',deposit:'存款',desktop:'桌面',despite:'尽管',destroy:'销毁',develop:'发展',devoted:'献身',diamond:'钻石',digital:'数字',diploma:'文凭',disable:'禁用',discuss:'讨论',disease:'疾病',display:'显示',dispute:'争议',distant:'遥远',diverse:'多样化',divided:'分开',divorce:'离婚',doctrine:'教义',document:'文档',domain:'域名',donated:'捐赠',doubled:'翻倍',drafted:'起草',dragon:'龙',drawers:'抽屉',drawing:'绘画',dressed:'穿',driving:'驾驶',dropped:'下降',durham:'达勒姆',dynamic:'动态',eagerly:'渴望',earned:'赚取',eastern:'东方',eclipse:'日食',economy:'经济',editing:'编辑',edition:'版本',elderly:'老年人',elected:'当选',element:'元素',elevate:'提升',embassy:'大使馆',embrace:'拥抱',emerald:'翡翠',emotion:'情感',emperor:'皇帝',enabled:'启用',enacted:'制定',endemic:'地方性',engaged:'参与',enhance:'增强',enjoyed:'享受',ensures:'确保',entered:'进入',episode:'集',equally:'平等',equator:'赤道',essence:'本质',eternal:'永恒',ethical:'伦理',europe:'欧洲',evangel:'福音',evening:'晚上',evident:'明显',examine:'检查',example:'例子',exceeds:'超过',excited:'兴奋',exclude:'排除',execute:'执行',exhaust:'耗尽',exhibit:'展览',existed:'存在',expense:'费用',experts:'专家',expired:'过期',explain:'解释',explode:'爆炸',explore:'探索',exposed:'暴露',express:'表达',extends:'延伸',extract:'提取',extreme:'极端',faculty:'全体教员',failure:'失败',fantasy:'幻想',farmers:'农民',farming:'农业',fashion:'时尚',fastest:'最快',fatigue:'疲劳',favored:'受宠',feature:'特征',federal:'联邦',feeding:'喂养',feeling:'感觉',fellows:'同伴',fiction:'小说',fifteen:'十五',fighter:'战士',figures:'数字',filling:'填充',finally:'最后',finance:'金融',finding:'发现',fingers:'手指',firefly:'萤火虫',fishing:'钓鱼',fitness:'健身',flanked:'侧翼',flatter:'奉承',floater:'漂浮者',flowers:'花',flowing:'流动',focused:'专注',folding:'折叠',follows:'跟随',foolish:'愚蠢',footage:' footage',foreign:'外国',forever:'永远',formats:'格式',forming:'形成',formula:'公式',fortune:'财富',forward:'向前',founded:'成立',founder:'创始人',freedom:'自由',freight:'货运',friends:'朋友',frontal:'正面',fullest:'最充分',funding:'资金',funeral:'葬礼',further:'进一步',futures:'期货',gaining:'获得',galaxy:'星系',gallery:'画廊',garbage:'垃圾',gateway:'网关',gathering:'聚集',genetic:'遗传',genuine:'真诚',getting:'获得',glacier:'冰川',glasses:'眼镜',glimpse:'一瞥',glitter:'闪烁',golden:'金色',goodbye:'再见',grabbed:'抓住',granted:'授予',graphic:'图形',gravity:'重力',greater:'更大',greatly:'非常',greeting:'问候',grilled:'烤',grocery:'杂货',grouped:'分组',growing:'成长',habitat:'栖息地',hacking:'黑客',halfway:'中途',halving:'减半',handful:'一把',handler:'处理器',handsome:'英俊',hanging:'悬挂',happier:'更快乐',happily:'快乐',harbour:'港口',hardware:'硬件',harmful:'有害',harmony:'和谐',harvest:'收获',hastily:'匆忙',heading:'标题',headline:'头条',healthy:'健康',hearing:'听力',heavily:'沉重',helpful:'有帮助',helping:'帮助',herself:'她自己',highway:'公路',himself:'他自己',history:'历史',holding:'持有',holiday:'假期',horizon:'地平线',hostile:'敌对',however:'但是',hundred:'百',hungary:'匈牙利',hunting:'狩猎',husband:'丈夫',iceberg:'冰山',idealism:'理想主义',ignoring:'忽视',illness:'疾病',imagine:'想象',imaging:'成像',immense:'巨大',impacts:'影响',implied:'暗示',imports:'进口',imposed:'强制',improve:'改善',impulse:'冲动',inactive:'不活跃',incident:'事件',included:'包括',increase:'增加',indexed:'索引',indiana:'印第安纳',induced:'引起',infancy:'婴儿期',infinite:'无限',inflated:'膨胀',informed:'知情的',inhabit:'居住',initial:'初始',injured:'受伤',inserts:'插入',insight:'洞察',inspect:'检查',inspire:'激励',install:'安装',instant:'瞬间',instead:'代替',insulin:'胰岛素',insured:'投保',integer:'整数',intended:' intended',interim:'临时',intimate:'亲密',invaded:'入侵',invalid:'无效',inverse:'倒数',involve:'涉及',ireland:'爱尔兰',islamic:'伊斯兰',islands:'岛屿',isolate:'隔离',italian:'意大利',journal:'日记',journey:'旅程',judging:'判断',jumping:'跳跃',justice:'正义',justify:'证明',keeping:'保持',keyword:'关键词',kicking:'踢',kingdom:'王国',kitchen:'厨房',knights:'骑士',labeled:'标记',lacking:'缺乏',landing:'登陆',largely:'很大程度上',largest:'最大',lasting:'持久',lateral:'横向',latency:'延迟',laughter:'笑声',launched:'发射',lawyers:'律师',leading:'领先',learned:'学习',leather:'皮革',leaving:'离开',lecture:'讲座',legally:'合法',lengthy:'冗长',lessons:'课程',letting:'让',letters:'信件',liberal:'自由',liberty:'自由',library:'图书馆',license:'许可证',lighter:'打火机',likened:'比作',limited:'有限',linking:'链接',listing:'列表',literal:'字面',loading:'加载',located:'位于',locking:'锁定',lodging:'住宿',logical:'逻辑',longing:'渴望',looking:'看',lottery:'彩票',lowered:'降低',loyalty:'忠诚',luggage:'行李',lunched:'午餐',machine:'机器',magical:'神奇',mailbox:'邮箱',majesty:'陛下',malware:'恶意软件',manager:'经理',mandate:'授权',mankind:'人类',mapping:'映射',marched:'行军',marines:'海军陆战队',maritime:'海上',market:'市场',married:'已婚',marshal:'元帅',materiel:'军需品',maximum:'最大',meaning:'意义',measure:'措施',medical:'医学',meeting:'会议',melodic:'旋律',melting:'融化',members:'成员',memoirs:'回忆录',mention:'提及',mercury:'水星',message:'消息',methods:'方法',midwest:'中西部',migrate:'迁移',military:'军事',mineral:'矿物',minimal:'最小',minimum:'最小',missing:'失踪',mission:'任务',mistake:'错误',mixture:'混合物',modeling:'建模',modules:'模块',moisture:'水分',monarch:'君主',monster:'怪物',montana:'蒙大拿',monthly:'每月',morning:'早晨',mounted:'安装',musical:'音乐',mystery:'神秘',namely:'即',narrower:'更窄',national:'国家',natural:'自然',nearest:'最近',neatly:'整洁',neither:'也不',nervous:'紧张',network:'网络',neutral:'中立',newborn:'新生儿',newest:'最新',nicely:'好',notice:'注意',novelty:'新颖',nowhere:'无处',nuclear:'核',numbers:'数字',numeric:'数字',nursing:'护理',obesity:'肥胖',objects:'物体',observe:'观察',obtained:'获得',obvious:'明显',offense:'进攻',offered:'提供',officer:'军官',olympic:'奥林匹克',opening:'开',operate:'操作',opinion:'意见',optical:'光学',optimal:'最佳',options:'选项',orbital:'轨道',ordered:'订购',organic:'有机',origins:'起源',outcome:'结果',outdoor:'户外',outlook:'前景',overall:'总体',overlay:'覆盖',overlap:'重叠',oversee:'监督',package:'包装',painter:'画家',palette:'调色板',pandora:'潘多拉',panther:'豹',paradox:'悖论',parallel:'平行',parking:'停车',partial:'部分',partner:'伙伴',passage:'段落',passing:'通过',passion:'激情',passive:'被动',patients:'患者',pattern:'模式',payment:'付款',payroll:'工资单',peaceful:'和平',peaking:'峰值',peasant:'农民',penalty:'处罚',pending:'待定',pension:'养老金',percent:'百分之',perfect:'完美',perform:'表演',perhaps:'也许',periods:'时期',permits:'许可证',persons:'人',phoenix:'凤凰',physics:'物理',picking:'挑选',picture:'图片',pipeline:'管道',pitcher:'投手',placing:'放置',planned:'计划',planner:'策划者',plastic:'塑料',plateau:'高原',players:'玩家',playing:' playing',pleased:'高兴',plotted:'绘制',pointer:'指针',politic:'政治',polling:'投票',popular:'流行',portion:'部分',portray:'描绘',posing:'摆姿势',possess:'拥有',postponed:'推迟',pottery:'陶器',poverty:'贫困',powered:' powered',prairie:'大草原',precise:'精确',predict:'预测',preface:'前言',premier:'总理',premise:'前提',premium:'保险',prepare:'准备',presence:'存在',preserve:'保存',presiden:'总统',pressing:'紧迫',prestige:'声望',previous:'以前',priestly:'祭司',primate:'灵长类',princess:'公主',principal:'校长',printing:'印刷',priority:'优先',probably:'可能',problem:'问题',proceed:'进行',process:'过程',produce:'生产',product:'产品',profile:'配置文件',profits:'利润',program:'程序',project:'项目',promise:'承诺',promote:'促进',promptly:'迅速',properly:'正确',property:'财产',prophet:'先知',propose:'建议',protect:'保护',protein:'蛋白质',protest:'抗议',provide:'提供',province:'省',proving:'证明',publish:'发布',pulling:'拉',pumping:'泵',punched:'冲压',purpose:'目的',pursued:'追求',pursuit:'追求',pushing:'推',putting:'放',puzzling:'令人费解',qualify:'符合',quality:'质量',quarter:'季度',queries:'查询',quickly:'快速',quietly:'安静',radical:'激进',railway:'铁路',rainfall:'降雨',raising:'提高',ranking:'排名',rapidly:'快速',reading:'阅读',reality:'现实',realize:'实现',reasons:'原因',rebuilt:'重建',receive:'收到',recipes:'食谱',records:'记录',recover:'恢复',reduced:'减少',refers:'指',reflect:'反映',reforms:'改革',refugee:'难民',regards:'问候',regions:'地区',regular:'常规',related:'相关',relaxed:'放松',release:'发布',remains:' remains',remarks:' remarks',removal:'移除',removed:' removed',renewal:'更新',rentals:'租金',repairs:'维修',replace:'替换',replica:'复制品',replied:'回复',reports:'报告',request:'请求',require:'需要',rescued:'营救',reserve:'储备',resolve:'解决',respect:'尊重',respond:'回应',restore:'恢复',results:'结果',retired:'退休',returns:'回报',reveals:'揭示',revenue:'收入',reverse:'反转',revised:'修订',revival:'复兴',romance:'浪漫',roughly:'大约',rounded:'圆形',routine:'例程',ruling:'裁决',running:'运行',russian:'俄罗斯',saddened:'伤心',sadness:'悲伤',safari:' safari',safely:'安全',sailing:'航行',salary:'工资',salmon:'鲑鱼',sample:'样本',satisfy:'满意',savings:'储蓄',scandal:'丑闻',scatter:'分散',scenario:'场景',schedule:' schedule',scheme:'计划',scholar:'学者',science:'科学',scratch:'抓挠',seafood:'海鲜',seating:'座位',section:'部分',sectors:'部门',secured:'安全',seeking:'寻找',segment:' segment',seismic:'地震',select:'选择',selling:'销售',senator:'参议员',sending:'发送',seniors:'老年人',serious:'严重',servant:'仆人',servers:'服务器',service:'服务',session:'会议',setting:'设置',settled:'定居',several:'几个',seventh:'第七',seventy:'七十',shallow:'浅',shaped:'成形',sharing:'分享',sharply:'急剧',shatter:'粉碎',shelter:'庇护',shifted:'转移',shipped:' shipped',shocked:'震惊',shortly:'不久',showing:' showing',shutdown:'关闭',sibling:'兄弟',signals:'信号',signing:' signing',silicon:'硅',similar:'相似',simpler:'更简单',sincere:'真诚',singles:'单身',singing:'唱歌',singular:'单数',situated:'位于',sixteen:'十六',sixties:'六十',sketchy:'粗略',skilled:'熟练',slipping:'滑动',sliding:'滑动',smaller:'更小',smoking:'吸烟',snippet:'片段',society:'社会',sockets:' sockets',software:'软件',soldier:'士兵',somehow:'不知怎的',someone:'有人',sorting:'排序',sounding:' sounding',sources:'来源',sparked:'激发',spatial:'空间',speaking:' speaking',special:' special',specify:'指定',sponsor:'赞助',spotted:'斑点',stadium:'体育场',staffed:'配备人员',staging:' staging',stamped:'盖章',started:' started',startup:' startup',station:' station',staying:'停留',stepping:'步进',stewart:'斯图尔特',stirred:'搅拌',stopped:'停止',storage:'存储',strange:'奇怪',strategi:'战略',streams:' streams',stretch:'伸展',strikes:'罢工',strings:'字符串',stripes:'条纹',student:'学生',studies:'研究',styling:'造型',subject:'主题',subsidy:'补贴',subtle:'微妙',suburbs:'郊区',sudden:'突然',suffer:'遭受',sulfate:'硫酸盐',summary:'摘要',summers:'夏天',sunburn:'晒伤',sunlight:'阳光',sunrise:'日出',support:'支持',suppose:'假设',supreme:'最高',surface:'表面',surgeon:'外科医生',surgery:'外科',surplus:'盈余',surpris:'惊讶',sustain:'维持',swapped:'交换',sweden:'瑞典',symbols:'符号',symptom:'症状',tactics:'策略',tailored:'定制',takings:'收入',talents:'人才',talking:'谈话',targets:'目标',teacher:'老师',teaches:'教',teenage:'青少年',telling:'讲述',temples:'寺庙',tension:'张力',terminal:'终端',terrain:'地形',testing:'测试',texture:'质地',thanked:'感谢',theater:'剧院',theorem:'定理',therapy:'治疗',thereby:'从而',thermal:'热',thicker:'更厚',thinker:'思想家',thinking:'思考',thirteen:'十三',thorough:'彻底',thought:'想法',threads:'线程',through:'通过',thunder:'雷',tighter:'更紧',tightly:'紧紧',timeout:'超时',tiniest:'最小',tissues:'组织',tobacco:'烟草',tonight:'今晚',toolbar:'工具栏',toolkit:'工具包',topology:'拓扑',touched:'触摸',tourism:'旅游业',tourist:'游客',towards:'朝向',tracker:'追踪器',trading:'交易',traffic:' traffic',trained:'训练',trainer:'教练',transit:'过境',trapped:'被困',travels:'旅行',treated:'治疗',tribute:'致敬',trigger:'触发',trimmed:'修剪',trinity:'三位一体',trouble:'麻烦',trusted:'信任',tsunami:'海啸',tuesday:'星期二',tuition:'学费',tumbled:'跌倒',tunnel:'隧道',turkey:'火鸡',turning:'转动',twisted:'扭曲',typhoon:'台风',ultimate:'最终',umbrella:'伞',unclear:'不清楚',undergo:'经历',underway:'进行中',unfairly:'不公平',unhappy:'不开心',unified:'统一',uniform:'制服',unknown:'未知',unleaded:'无铅',unlocks:'解锁',unpaid:'未付',unusual:'不寻常',updated:'更新',upgrade:'升级',upheaval:'动荡',uploaded:'上传',upscale:'高档',uranium:'铀',urgently:'紧急',utility:'实用',vaccine:'疫苗',vacuum:'真空',validat:'验证',valuable:'有价值',variance:'方差',variety:'多样性',various:'各种',vehicle:'车辆',vendors:'供应商',venture:'冒险',verdict:' verdict',vermont:'佛蒙特',version:'版本',veteran:'老兵',vibrant:'充满活力',victims:'受害者',victory:'胜利',vietnam:'越南',viewers:'观众',viewing:'观看',village:'村庄',vintage:' vintage',violent:'暴力',virtual:'虚拟',visible:'可见',visitor:'访客',vitamin:'维生素',voltage:'电压',volumes:'卷',waiting:'等待',walked:'走',walker:'步行者',walking:'步行',wanting:'想要',warfare:'战争',warming:'变暖',warned:'警告',warren:'沃伦',warrior:'战士',washing:'洗',wasteful:'浪费',watched:'观看',waterloo:'滑铁卢',waveform:'波形',weakest:'最弱',wealthy:'富有',weapons:'武器',weather:'天气',webcast:'网络广播',website:'网站',wedding:'婚礼',weekend:'周末',weights:'重量',welcome:'欢迎',welfare:'福利',western:'西方',whether:'是否',willing:'愿意',windows:'窗户',winning:' winning',wireless:'无线',wished:'希望',witness:' witness',wolves:'狼',wonder:' wonder',woodcut:'木刻',workers:'工人',working:' working',workout:'锻炼',worried:'担心',worship:'崇拜',wrapped:'包装',wrecked:' wreck',wrestle:'摔跤',writers:'作家',writing:'写作',written:' written',wrongly:'错误',younger:' younger',zealand:'新西兰',zombies:'僵尸',
+};
+
+// ===== WORD LISTS =====
+const WORDS = {
+  easy: [
+    'ace','add','age','air','ant','ape','arm','art','ask','bad','bag','bar','bat','bay','bed','bee','beg','bet','bid','big','bin','bit','bow','box','boy','bud','bug','bus','but','buy','cab','can','cap','car','cat','cob','cod','cop','cow','cry','cub','cup','cut','dad','dam','day','den','dew','did','die','dig','dim','dip','dog','dot','dry','dub','dud','due','dug','dye','ear','eat','eel','egg','ego','elm','emu','end','era','eve','eye','fab','fad','fan','far','fat','fax','fed','fee','few','fig','fin','fir','fit','fix','fly','foe','fog','for','fox','fry','fun','fur','gag','gap','gas','gel','gem','get','gig','gin','god','got','gum','gun','gut','guy','gym','had','ham','has','hat','hay','hem','hen','her','hid','him','hip','his','hit','hob','hog','hop','hot','how','hub','hue','hug','hum','hut','ice','icy','ill','imp','ink','inn','ion','ire','irk','its','ivy','jab','jag','jam','jar','jaw','jay','jet','jig','job','jog','jot','joy','jug','jut','keg','ken','key','kid','kin','kit','lab','lad','lag','lap','law','lay','led','leg','let','lid','lie','lip','lit','log','lop','lot','low','lug','mad','man','map','mat','max','may','men','met','mid','mix','mob','mom','mop','mow','mud','mug','mum','nab','nag','nap','net','new','nib','nil','nip','nit','nod','nor','not','now','nub','nun','nut','oak','oar','oat','odd','ode','off','oft','oil','old','one','opt','orb','ore','our','out','owe','owl','own','pad','pal','pan','par','pat','paw','pay','pea','peg','pen','pep','per','pet','pew','pie','pig','pin','pit','ply','pod','pop','pot','pro','pry','pub','pug','pun','pup','pus','put','rad','rag','ram','ran','rap','rat','raw','ray','red','ref','rep','rib','rid','rig','rim','rip','rob','rod','roe','rot','row','rub','rug','rum','run','rut','rye','sac','sad','sag','sap','sat','saw','say','sea','set','sew','she','shy','sin','sip','sir','sis','sit','six','ski','sky','sly','sob','sod','son','sop','sot','sow','soy','spa','spy','sty','sub','sue','sum','sun','sup','tab','tad','tag','tan','tap','tar','tax','tea','ten','the','thy','tic','tie','tin','tip','tit','toe','tog','ton','too','top','tot','tow','toy','try','tub','tug','tun','two','ugh','undo','urn','use','van','vat','vet','via','vie','vim','vow','wad','wag','war','was','wax','way','web','wed','wee','wet','who','why','wig','win','wit','woe','wok','won','woo','wow','yak','yam','yap','yaw','yea','yen','yes','yet','yew','yin','you','zap','zed','zen','zig','zip','zit','zoo'
+  ],
+  medium: [
+    'about','above','abuse','actor','acute','admit','adopt','adult','after','again','agent','agree','ahead','alarm','album','alert','alike','alive','allow','alone','along','alter','amber','amend','among','ample','angel','anger','angle','angry','apart','apple','apply','arena','argue','arise','armor','aroma','array','arrow','aside','asset','atlas','audio','audit','avoid','awake','award','aware','awful','bacon','badge','badly','baker','basic','basin','basis','batch','beach','beard','beast','begin','being','belly','below','bench','berry','birth','black','blade','blame','blank','blast','blaze','bleed','blend','bless','blind','blink','bliss','block','blond','blood','bloom','blown','board','boast','bonus','booth','bound','brain','brake','brand','brass','brave','bread','break','breed','brick','bride','brief','bring','broad','broke','brook','broom','brown','brush','build','built','bunch','burst','buyer','cable','cache','camel','candy','cargo','carry','carve','catch','cause','cease','chain','chair','chaos','charm','chart','chase','cheap','check','cheek','cheer','chess','chest','chief','child','chill','china','choir','chord','chose','chunk','civic','civil','claim','clamp','clash','clasp','class','clean','clear','clerk','click','cliff','climb','cling','cloak','clock','clone','close','cloth','cloud','clown','coach','coast','colon','color','comet','comic','coral','couch','cough','could','count','court','cover','crack','craft','crane','crash','crawl','crazy','cream','creek','creep','crest','crisp','cross','crowd','crown','crude','cruel','crush','cubic','curve','cycle','daily','dairy','dance','datum','dealt','death','debut','decay','decor','decoy','delay','delta','dense','depot','depth','derby','deter','devil','diary','digit','diner','dirty','disco','ditch','diver','dizzy','donor','donut','doubt','dough','dozen','draft','drain','drake','drama','drank','drape','drawn','dread','dream','dress','dried','drift','drill','drink','drive','droit','drown','drunk','dryer','dwell','dying','eager','eagle','early','earth','eater','ebony','edges','eight','elbow','elder','elect','elite','elude','email','ember','empty','enact','endow','enemy','enjoy','enter','entry','equal','equip','erase','erode','error','essay','ethic','evade','event','every','exact','exalt','excel','exile','exist','extra','fable','faced','facet','faint','fairy','faith','false','fancy','fatal','fatty','fault','favor','feast','fence','ferry','fetch','fever','fiber','field','fiery','fifth','fifty','fight','final','first','fixed','flair','flame','flank','flare','flash','flask','fleet','flesh','float','flock','flood','floor','flora','flour','flown','fluid','flung','flush','flute','focal','focus','foggy','folks','folly','force','forge','forgo','forth','forty','forum','found','frame','frank','fraud','freak','fresh','fried','frill','frisk','front','frost','frown','froze','fruit','fully','fungi','funny','fuzzy','gauge','genre','ghost','giant','given','giver','glare','glass','gleam','glide','globe','gloom','glory','gloss','glove','glyph','going','grace','grade','grain','grand','grant','grape','graph','grasp','grass','grave','gravy','graze','great','greed','green','greet','grief','grill','grind','groan','groom','gross','group','grove','growl','grown','guard','guess','guest','guide','guild','guilt','guise','gulch','gust','habit','handy','happy','hardy','harsh','haste','hasty','hatch','haven','hazel','heart','heath','heavy','hedge','hefty','heist','helix','hello','hence','heron','hinge','hippo','hitch','hobby','hoist','homer','honey','honor','horde','horny','horse','hotel','hound','house','hover','human','humid','humor','hunch','hurry','hyper','ideal','image','imply','inbox','incur','index','indie','inert','infer','inner','input','inter','intro','ionic','irate','irony','issue','ivory','jazzy','jelly','jerky','jewel','joint','joker','jolly','joust','judge','juice','juicy','jumbo','jumpy','juror','karma','kayak','kebab','keeps','khaki','kinky','kiosk','knack','knead','kneel','knelt','knife','knock','knoll','known','label','labor','laden','ladle','lager','lance','large','laser','latch','later','latex','laugh','layer','leach','leafy','learn','lease','leash','least','leave','ledge','legal','lemon','lemur','level','lever','light','lilac','limbo','limit','liner','linen','lingo','lipid','liver','llama','local','lodge','lofty','logic','login','loose','lorry','loser','lousy','lover','lower','loyal','lucid','lucky','lunar','lunch','lunge','lusty','lyric','macho','macro','magic','major','maker','mango','mania','manor','maple','march','marry','marsh','match','mayor','mealy','meant','meaty','medal','media','melee','melon','mercy','merge','merit','merry','messy','metal','meter','midst','might','mimic','mince','miner','minor','minus','mirth','misty','mixed','mixer','model','modem','moist','moldy','money','month','moody','moose','moral','morph','mossy','motel','motor','motto','mould','mount','mourn','mouse','mouth','mover','movie','muddy','mural','murky','music','musty','muted','myths','naive','naked','nasty','naval','navel','needs','nerve','never','newer','newly','nexus','niche','night','ninth','noble','noisy','north','notch','noted','novel','nudge','nurse','nutty','nylon','oasis','occur','ocean','oddly','offal','offer','often','olive','omega','onset','opera','optic','orbit','order','organ','other','ought','ounce','outdo','outer','outgo','owing','owner','oxide','ozone','paced','paint','panda','panel','panic','paper','party','pasta','paste','pasty','patch','patio','pause','payee','peace','peach','pearl','pedal','penny','perch','peril','perky','pesky','petal','petty','phase','phone','photo','piano','piece','pilot','pinch','piney','pious','pitch','pithy','pixel','pizza','place','plaid','plain','plane','plank','plant','plate','plaza','plead','pleat','plier','pluck','plumb','plump','plunk','plush','poach','point','poise','poker','polar','polka','polyp','poppy','porch','poser','posit','posse','pouch','pound','power','prank','prawn','press','price','pride','prime','print','prior','prism','privy','prize','probe','promo','prone','proof','prose','proud','prove','prowl','proxy','prude','prune','psalm','pubic','pulse','punch','pupil','puppy','purge','purse','pushy','quack','quail','quake','qualm','quart','queen','query','quest','queue','quick','quiet','quilt','quirk','quota','quote','rabbi','racer','radar','radio','rainy','raise','rally','ranch','range','rapid','rarer','raspy','ratio','raven','rayon','reach','react','ready','realm','rebel','recap','refer','rehab','reign','relax','relay','relic','remit','renew','repay','reply','rerun','reset','resin','retro','rhino','rhyme','rider','ridge','rifle','right','rigid','rigor','rinse','ripen','risky','ritzy','rival','river','rivet','roach','roast','robin','robot','rocky','rodeo','rogue','roman','roost','rough','round','route','rover','rowdy','royal','rugby','ruler','rumba','rumor','rural','rusty','sadly','safer','saint','salad','salon','salsa','salty','salve','sandy','saner','sapid','sassy','satin','satyr','sauce','saucy','sauna','saute','savor','savvy','scald','scale','scalp','scamp','scant','scare','scarf','scary','scene','scent','scold','scoop','scope','score','scorn','scout','scowl','scrap','screw','scrub','seams','sedan','seedy','segue','seize','sense','serum','serve','setup','seven','sever','sewer','shade','shady','shaft','shake','shaky','shall','shame','shank','shape','shard','share','shark','sharp','shave','shawl','shear','sheen','sheep','sheer','sheet','shelf','shell','shift','shine','shiny','shire','shirk','shirt','shock','shook','shoot','shore','short','shout','shove','shown','showy','shrub','shrug','shuck','shunt','siege','sight','sigma','silky','silly','since','sinew','singe','siren','sissy','sixth','sixty','skate','skier','skill','skimp','skirt','skull','skunk','slack','slain','slang','slant','slash','slate','slave','sleek','sleep','sleet','slept','slice','slick','slide','slime','slimy','sling','slink','slope','slosh','sloth','slump','slung','slurp','smack','small','smart','smash','smear','smell','smelt','smile','smirk','smite','smith','smoke','smoky','snack','snafu','snail','snake','snaky','snare','snarl','sneak','sneer','snide','sniff','snore','snort','snout','snowy','snuck','snuff','soapy','sober','soggy','solar','solid','solve','sonic','sorry','sought','sound','south','space','spade','spank','spare','spark','spawn','speak','spear','speck','speed','spell','spend','spent','spice','spicy','spied','spiel','spike','spill','spine','spiny','spoil','spoke','spoof','spook','spool','spoon','spore','sport','spout','spray','spree','sprig','spunk','spurn','squad','squat','squid','stack','staff','stage','stain','stair','stake','stale','stalk','stall','stamp','stand','stank','stare','stark','start','stash','state','stave','stead','steak','steal','steam','steed','steel','steep','steer','stern','stick','stiff','still','sting','stink','stint','stock','stoic','stomp','stone','stony','stood','stool','stoop','store','stork','storm','story','stout','stove','strap','straw','stray','strip','strut','stuck','study','stuff','stump','stung','stunk','stunt','style','suave','sugar','suite','sulky','sunny','super','surge','surly','sushi','swamp','swarm','swear','sweat','sweep','sweet','swell','swept','swift','swine','swing','swipe','swirl','swiss','sword','swore','sworn','swung','synod','syrup','tabby','table','taboo','tacky','taffy','taint','taken','taker','talon','tango','tangy','taper','tardy','taste','tasty','taunt','tawny','teach','teary','tease','teddy','teeth','tempo','tense','tenth','tepid','terra','terse','testy','thank','theft','their','theme','there','these','thick','thief','thigh','thing','think','third','thorn','those','three','threw','thrift','thrill','thrive','throat','throb','throne','throw','thumb','thump','tiara','tidal','tiger','tight','tilde','timer','timid','tipsy','titan','title','toast','today','toddy','token','tonal','toner','tonic','tooth','topic','topaz','torch','torso','torus','total','totem','touch','tough','towel','tower','toxic','trace','track','tract','trade','trail','train','trait','tramp','trash','trawl','tread','treat','trend','triad','trial','tribe','trick','tried','trill','trite','troll','troop','troth','trout','truce','truck','truly','trump','trunk','trust','truth','tryst','tuber','tulip','tumor','tuner','tunic','turbo','tutor','tweak','tweed','tweet','twice','twine','twirl','twist','tying','udder','ulcer','ultra','umbra','uncle','uncut','under','undue','unfed','unfit','unify','union','unite','unity','unlit','unmet','unset','until','unwed','unzip','upper','upset','urban','urine','usage','usher','using','usual','utter','vague','valid','valor','value','valve','vapor','vault','vaunt','vegan','venom','venue','verge','verse','vicar','video','vigor','villa','vinyl','viola','viper','viral','virus','visit','visor','vista','vital','vivid','vixen','vocal','vodka','vogue','voice','voila','vomit','voter','vouch','vowel','vying','wacky','wafer','wager','wagon','waist','waltz','warty','waste','watch','water','waver','weary','weave','wedge','weedy','weigh','weird','welsh','wench','whack','whale','wharf','wheat','wheel','where','which','whiff','while','whine','whiny','whip','whirl','whisk','white','whole','whose','widen','wider','widow','width','wield','wince','winch','windy','wired','wiser','wispy','witch','witty','woken','woman','women','woody','woozy','wordy','world','worry','worse','worst','worth','would','wound','woven','wrack','wrath','wreak','wreck','wrest','wring','wrist','write','wrong','wrote','wrung','yacht','yearn','yeast','yield','young','youth','zebra','zesty','zonal'
+  ],
+  hard: [
+    'ability','absence','academy','account','accused','achieve','acquire','address','advance','adverse','advisor','affects','against','airline','airport','alcohol','alleged','already','analyst','analyze','ancient','another','anxiety','anybody','applied','approve','archive','article','artisan','assault','attract','auction','audience','author','autonomy','average','awesome','backlog','balance','barrier','battery','bearing','beating','because','become','bedroom','benefit','besides','between','billion','blanket','blessing','blessed','bonfire','borough','bracket','breach','breaker','briefly','british','broadly','brother','brought','browser','buffalo','builder','bundled','burden','burning','cabinet','caliber','calling','camping','capable','capital','captain','caption','capture','careful','carrier','cartoon','cascade','casting','catalog','ceiling','central','century','certain','chamber','channel','chapter','charged','charity','charter','checked','chicken','chronic','circuit','citizen','claimed','classic','cleaned','clearly','climate','climbed','cluster','coastal','coating','coconut','collect','college','combine','comfort','command','comment','compact','company','compare','compete','complex','compose','compute','concept','concern','concert','conduct','confirm','connect','consent','console','contact','contain','content','contest','context','control','convert','convict','correct','council','counter','country','courage','covered','cracker','crafted','crashed','creator','cricket','criminal','crucial','crystal','culture','current','curtain','custody','customs','damage','dancer','danger','darwin','decided','declare','decline','default','defense','deficit','defined','delayed','deliver','density','deposit','desktop','despite','destroy','develop','devoted','diamond','digital','diploma','disable','discuss','disease','display','dispute','distant','diverse','divided','divorce','doctrine','document','domain','donated','doubled','dozens','drafted','dragons','drawers','drawing','dressed','driving','dropped','durham','dynamic','eagerly','earned','eastern','eclipse','economy','editing','edition','elderly','elected','element','elevate','embassy','embrace','emerald','emotion','emperor','enabled','enacted','endemic','engaged','enhance','enjoyed','ensures','entered','episode','equally','equator','essence','eternal','ethical','europe','evangel','evening','evident','exacted','examine','example','exceeds','excited','exclude','execute','exhaust','exhibit','existed','expense','experts','expired','explain','explode','explore','exposed','express','extends','extract','extreme','faculty','failure','fantasy','farmers','farming','fashion','fastest','fatigue','favored','feature','federal','feeding','feeling','fellows','fiction','fifteen','fighter','figures','filling','finally','finance','finding','fingers','firefly','fishing','fitness','fitting','flanked','flatter','fleming','floater','flowers','flowing','focused','folding','follows','foolish','footage','foreign','forever','formats','forming','formula','fortune','forward','founded','founder','freedom','freight','friends','frontal','fullest','funding','funeral','further','futures','gaining','galaxy','gallery','garbage','gateway','gathering','gears','general','genetic','genuine','getting','glacier','glasses','glimpse','glitter','globe','golden','goodbye','grabbed','granted','graphic','grasper','gravity','greater','greatly','greeting','grid','grilled','grinder','grocery','grouped','growing','habitat','hacking','halfway','halving','handful','handler','handsome','handwritten','hanging','happier','happily','harbour','hardware','harmful','harmony','harvest','hastily','heading','headline','healthy','hearing','heavily','helpful','helping','herself','highway','himself','him','history','holding','holiday','horizon','hostile','however','hundred','hungary','hunting','husband','iceberg','idealism','ignoring','illness','imagine','imaging','immense','impacts','implied','imports','imposed','improve','impulse','inactive','incident','included','increase','indexed','indiana','indices','induced','infancy','infinite','inflated','informed','inhabit','initial','injured','innocnt','inserts','insight','inspect','inspire','install','instant','instead','insulin','insured','integer','intended','interim','intimate','invaded','invalid','inverse','involve','ireland','islamic','islands','isolate','italian','jackson','jamaica','january','jasmine','java','jenkins','jerome','jersey','jewish','joining','jointly','jordan','journal','journey','judging','jumping','juniper','jupiter','justice','justify','keeping','keyword','kicking','kingdom','kitchen','knights','labeled','lacking','landing','largely','largest','lasting','lateral','latency','latin','laughter','launched','lawyers','leading','learned','leather','leaving','lecture','legally','lending','lengthy','leopard','lessons','letting','letters','liberal','liberty','library','license','lighter','lightly','likened','limited','linking','lisping','listing','literal','loading','located','locking','lodging','logical','longing','looking','lottery','lowered','loyalty','luggage','lunched','machine','mackenzie','madison','magical','mailbox','majesty','malware','manager','mandate','mankind','mapping','marched','mariah','marines','maritime','marker','market','married','marsha','marshal','materiel','maximum','meaning','measure','medical','meeting','melissa','melodic','melting','members','memoirs','mention','mercury','message','methods','midwest','migrate','milanese','military','mineral','minimal','minimum','missing','mission','mistake','mixture','modeling','modules','moisture','monarch','monster','montana','monthly','morning','mounted','musical','muslims','mystery','namely','narrower','national','natural','nearest','neatly','neither','nervous','network','neutral','newborn','newcastl','newest','nicely','nicholas','nimble','noble','nodding','norfolk','normall','notably','nothing','noticed','novelty','nowhere','nuclear','numbers','numeric','nursing','obesity','objects','obliged','observe','obtained','obvious','october','offense','offered','officer','offline','olympian','olympic','opening','operate','opinion','optical','optimal','options','orbital','ordered','organic','origins','orleans','orwell','outcome','outdoor','outlook','outside','overall','overlay','overlap','overlook','oversee','package','painter','palette','pandora','panther','paradox','parallel','parking','partial','partner','passage','passing','passion','passive','patients','patrick','pattern','payment','payroll','peaceful','peaking','pearl','peasant','peculiar','penalty','pending','pension','percent','perfect','perform','perhaps','periods','permits','persons','phoenix','physics','picking','picture','pipeline','pitcher','placing','planned','planner','plastic','plateau','players','playing','pleased','plotted','pointer','pokemon','politic','polling','popular','portion','portray','posing','possess','postponed','pottery','poverty','powered','prairie','precise','predict','preface','premier','premise','premium','prepares','presence','preserve','presiden','pressing','prestige','previous','priestly','primate','princess','principal','printing','priority','probably','problem','proceed','process','produce','product','profile','profits','program','project','promise','promote','promptly','properly','property','prophet','propose','protect','protein','protest','provide','province','proving','publish','pulling','pumping','punched','purpose','pursued','pursuit','pushing','putting','puzzling','quadrant','qualify','quality','quarter','queries','quickly','quietly','radical','railway','rainfall','raising','ranking','rapidly','ratios','reached','reaches','reactor','readers','reading','reality','realize','reasons','rebuilt','receive','recipes','reckless','records','recover','reduced','refers','reflect','reforms','refugee','refusal','regards','regions','regular','related','relaxed','release','remains','remarks','removal','removed','renewal','rentals','repairs','replace','replica','replied','reports','request','require','rescued','reserve','resolve','respect','respond','restore','results','resumed','retired','returns','reveals','revenue','reverse','revised','revival','romance','romantic','roughly','rounded','routine','rubbing','rulings','running','russian','saddened','sadness','safari','safely','sailing','saints','salary','salmon','sample','sampling','sandwich','satisfy','savings','scalar','scandal','scatter','scenario','schedule','scheme','scholar','science','scratch','screens','seafood','seating','section','sectors','secular','secured','seedling','seeking','segment','seismic','selects','selling','senator','sending','seniors','serious','servant','servers','service','serving','session','setting','settled','several','seventh','seventy','shallow','shaped','sharing','sharply','shatter','shelter','shifted','shipped','shipper','shocked','shortly','showing','shuffle','shutdown','sibling','signals','signing','silicon','similar','simpler','sincere','singles','singing','singleton','singular','situated','sixteen','sixties','sized','sketchy','skilled','slipping','sliding','smaller','smoking','snippet','society','sockets','software','soldier','somehow','someone','sorting','sounding','sources','sparked','spatial','speaking','speakers','special','specify','sponsor','spotted','stadium','staffed','staging','stamped','standar','started','startup','station','staying','stepping','stewart','stirred','stopped','storage','strange','strategi','streams','stretch','strikes','strings','stripes','student','studies','studied','studios','styling','subject','subsidy','subtle','suburbs','sudden','suffer','sulfate','summary','summers','sunburn','sunlight','sunrise','support','suppose','supreme','surface','surgeon','surgery','surplus','surpris','sustain','swapped','sweden','symbols','symptom','tactics','tailored','takings','talents','talking','tangent','targets','teacher','teaches','teenage','teeth','telling','temples','tension','tensor','terminal','terrain','testing','texture','thanked','theater','theorem','therapy','thereby','thermal','thickened','thicker','thinker','thinking','thirteen','thorough','thought','threads','through','thunder','tighter','tightly','timeframe','timeout','tiniest','tissues','tobacco','tonight','toolbar','toolkit','toolbar','topology','touched','tourism','tourist','towards','tracker','trading','traffic','trained','trainer','transc','transfe','transfo','transit','trapped','travels','treated','tribune','tribute','trigger','trillion','trimmed','trinity','trouble','trusted','trustee','tsunami','tuesday','tuitions','tumbled','tunnel','turkey','turning','twisted','typhoon','ukraine','ultimate','umbrell','unclear','undergo','underway','unfairly','unhappy','unified','uniform','unknown','unleaded','unlocks','unpaid','unquiet','unusual','updated','upgrade','upheaval','uploaded','upscale','upstate','upwards','uranium','urgently','utility','utilize','vacancy','vaccine','vacuum','validat','valuable','variance','variety','various','vehicle','vendors','venture','verdict','vermont','version','veteran','vibrant','victims','victory','videoed','vietnam','viewers','viewing','village','vintage','violent','virtual','visible','visitor','vitamin','voltage','volumes','waiting','walked','walker','walking','wanting','warfare','warming','warned','warren','warrior','washing','wasteful','watched','waterloo','waveform','weakest','wealthy','weapons','weather','webcast','website','wedding','weekend','weights','welcome','welfare','western','whether','willing','windows','wingnut','winning','wireless','wished','witches','witness','wizardry','wolves','wonder','woodcut','workers','working','workout','worried','worship','wrapped','wrecked','wrestle','writers','writing','written','wrongly','younger','zealand','zombies'
+  ]
+};
+
+// ===== AUDIO ENGINE =====
+let audioCtx = null;
+function getAudio() {
+  if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+  return audioCtx;
+}
+function playTone(freq, type, duration, vol = 0.08) {
+  try {
+    const ctx = getAudio();
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.connect(gain); gain.connect(ctx.destination);
+    osc.type = type; osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol, ctx.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+    osc.start(); osc.stop(ctx.currentTime + duration);
+  } catch(e) {}
+}
+function playDestroy() { playTone(880, 'sine', 0.15, 0.1); setTimeout(() => playTone(1100, 'sine', 0.1, 0.06), 60); }
+function playMiss() { playTone(180, 'sawtooth', 0.25, 0.12); }
+function playLevelUp() { [523,659,784,1047].forEach((f,i) => setTimeout(() => playTone(f,'sine',0.2,0.1), i*80)); }
+function playCombo() { playTone(600, 'triangle', 0.08, 0.06); }
+function playKeypress() { playTone(300, 'square', 0.03, 0.03); }
+function playGameOver() { [400,350,300,200].forEach((f,i) => setTimeout(() => playTone(f,'sawtooth',0.3,0.1), i*150)); }
+
+// ===== GAME STATE =====
+const state = {
+  screen: 'menu',
+  difficulty: 'medium',
+  speed: 5,
+  score: 0,
+  lives: 3,
+  level: 1,
+  combo: 0,
+  comboMult: 1,
+  time: 0,
+  wordsDestroyed: 0,
+  words: [],
+  wordId: 0,
+  paused: false,
+  gameOver: false,
+  lastFrame: 0,
+  spawnTimer: 0,
+  levelTimer: 0,
+  animId: null
+};
+
+const SETTINGS = {
+  easy:   { wordPool: WORDS.easy,   maxWords: 3, spawnBase: 3000, speedBase: 0.25, mult: 1 },
+  medium: { wordPool: WORDS.medium, maxWords: 5, spawnBase: 2200, speedBase: 0.4,  mult: 2 },
+  hard:   { wordPool: WORDS.hard,   maxWords: 8, spawnBase: 1400, speedBase: 0.55, mult: 3 }
+};
+
+// ===== DOM REFS =====
+const $ = id => document.getElementById(id);
+const menuScreen = $('menu-screen');
+const gameScreen = $('game-screen');
+const gameoverScreen = $('gameover-screen');
+const wordArea = $('word-area');
+const typingInput = $('typing-input');
+const hudScore = $('hud-score-val');
+const hudLevel = $('hud-level-val');
+const hudCombo = $('hud-combo-val');
+const hudTime = $('hud-time-val');
+const livesRow = $('lives-row');
+const screenFlash = $('screen-flash');
+const levelupBanner = $('levelup-banner');
+const pauseOverlay = $('pause-overlay');
+const speedSlider = $('speed-slider');
+const speedVal = $('speed-val');
+const menuLbList = $('menu-lb-list');
+const goScore = $('go-score');
+const goLevel = $('go-level');
+const goTime = $('go-time');
+const goWords = $('go-words');
+const goNameInput = $('go-name-input');
+const saveScoreBtn = $('save-score-btn');
+
+// ===== UTILITIES =====
+function formatTime(s) {
+  const m = Math.floor(s/60);
+  const sec = Math.floor(s%60).toString().padStart(2,'0');
+  return `${m}:${sec}`;
+}
+
+function lerp(a, b, t) { return a + (b-a)*t; }
+
+function randomWord() {
+  const pool = SETTINGS[state.difficulty].wordPool;
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function getSpeed() {
+  const s = SETTINGS[state.difficulty];
+  const sliderMult = state.speed / 5;
+  const levelMult = 1 + (state.level - 1) * 0.15;
+  return s.speedBase * sliderMult * levelMult;
+}
+
+function getSpawnInterval() {
+  const s = SETTINGS[state.difficulty];
+  const sliderMult = 5 / state.speed;
+  const levelMult = 1 / (1 + (state.level - 1) * 0.1);
+  return s.spawnBase * sliderMult * levelMult;
+}
+
+// ===== LEADERBOARD =====
+const LB_KEY = 'wordfall_leaderboard';
+function getLeaderboard() {
+  try { return JSON.parse(localStorage.getItem(LB_KEY)) || []; }
+  catch { return []; }
+}
+function saveToLeaderboard(name, score, difficulty) {
+  const lb = getLeaderboard();
+  lb.push({ name: name.trim().toUpperCase() || 'ANON', score, difficulty, date: Date.now() });
+  lb.sort((a,b) => b.score - a.score);
+  if (lb.length > 20) lb.length = 20;
+  localStorage.setItem(LB_KEY, JSON.stringify(lb));
+  return lb;
+}
+
+function renderMenuLeaderboard() {
+  const lb = getLeaderboard();
+  if (lb.length === 0) {
+    menuLbList.innerHTML = '<div style="color:rgba(255,255,255,0.3);font-size:0.78rem;text-align:center;padding:8px;">No scores yet</div>';
+    return;
+  }
+  const html = `<table class="lb-table"><thead><tr><th class="lb-rank">#</th><th>NAME</th><th>SCORE</th><th>DIFF</th></tr></thead><tbody>` +
+    lb.slice(0,8).map((e,i) => `
+      <tr>
+        <td class="lb-rank">${i+1}</td>
+        <td class="lb-name">${escHtml(e.name)}</td>
+        <td class="lb-score">${e.score.toLocaleString()}</td>
+        <td><span class="lb-diff ${e.difficulty}">${e.difficulty.toUpperCase()}</span></td>
+      </tr>`).join('') +
+    '</tbody></table>';
+  menuLbList.innerHTML = html;
+}
+
+function escHtml(s) { return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+// ===== PARTICLE SYSTEM =====
+const particles = [];
+function spawnParticles(x, y, color, count = 12) {
+  for (let i = 0; i < count; i++) {
+    const angle = (Math.PI * 2 / count) * i + Math.random() * 0.5;
+    const speed = 80 + Math.random() * 120;
+    const size = 3 + Math.random() * 5;
+    const life = 0.5 + Math.random() * 0.4;
+    particles.push({
+      x, y,
+      vx: Math.cos(angle) * speed,
+      vy: Math.sin(angle) * speed,
+      life, maxLife: life,
+      size, color,
+      el: null
+    });
+  }
+}
+
+function updateParticles(dt) {
+  for (let i = particles.length - 1; i >= 0; i--) {
+    const p = particles[i];
+    p.life -= dt;
+    if (p.life <= 0) {
+      if (p.el && p.el.parentNode) p.el.parentNode.removeChild(p.el);
+      particles.splice(i, 1);
+      continue;
+    }
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    p.vy += 200 * dt;
+    const alpha = p.life / p.maxLife;
+    if (!p.el) {
+      p.el = document.createElement('div');
+      p.el.className = 'particle';
+      wordArea.appendChild(p.el);
+    }
+    const s = p.size * alpha;
+    p.el.style.cssText = `left:${p.x-s}px;top:${p.y-s}px;width:${s*2}px;height:${s*2}px;background:${p.color};opacity:${alpha};box-shadow:0 0 ${s*2}px ${p.color}`;
+  }
+}
+
+// ===== WORD MANAGEMENT =====
+function spawnWord() {
+  if (state.words.length >= SETTINGS[state.difficulty].maxWords) return;
+  const text = randomWord();
+  const cn = CN[text] || '';
+  const areaRect = wordArea.getBoundingClientRect();
+  const el = document.createElement('div');
+  el.className = 'falling-word';
+  el.innerHTML = `<span class="word-text">${text.toUpperCase()}</span>` +
+    (cn ? `<span class="word-cn">${cn}</span>` : '');
+  const w = areaRect.width;
+  el.style.left = (20 + Math.random() * Math.max(0, w - 200)) + 'px';
+  el.style.top = '-44px';
+  wordArea.appendChild(el);
+  state.words.push({
+    id: state.wordId++,
+    text,
+    el,
+    y: -44,
+    speed: getSpeed(),
+    typed: '',
+    active: false
+  });
+}
+
+function removeWord(w, destroy = false) {
+  if (w.el && w.el.parentNode) {
+    if (destroy) {
+      w.el.classList.add('word-destroying');
+      const rect = w.el.getBoundingClientRect();
+      const areaRect = wordArea.getBoundingClientRect();
+      spawnParticles(rect.left - areaRect.left + rect.width/2, rect.top - areaRect.top, 'var(--neon-green)');
+      spawnParticles(rect.left - areaRect.left + rect.width/2, rect.top - areaRect.top, 'var(--neon-cyan)', 6);
+      // Score pop
+      const scorePop = document.createElement('div');
+      scorePop.className = 'score-pop';
+      scorePop.textContent = '+' + w.text.length * 10 * SETTINGS[state.difficulty].mult * state.comboMult;
+      scorePop.style.left = (rect.left - areaRect.left + rect.width/2) + 'px';
+      scorePop.style.top = (rect.top - areaRect.top) + 'px';
+      wordArea.appendChild(scorePop);
+      setTimeout(() => scorePop.remove(), 800);
+      setTimeout(() => { if (w.el && w.el.parentNode) w.el.remove(); }, 300);
+    } else {
+      w.el.remove();
+    }
+  }
+  const idx = state.words.indexOf(w);
+  if (idx !== -1) state.words.splice(idx, 1);
+}
+
+function clearAllWords() {
+  [...state.words].forEach(w => removeWord(w, false));
+}
+
+// ===== COMBO =====
+function addCombo() {
+  state.combo++;
+  if (state.combo >= 10) state.comboMult = 5;
+  else if (state.combo >= 6) state.comboMult = 3;
+  else if (state.combo >= 3) state.comboMult = 2;
+  else state.comboMult = 1;
+  playCombo();
+  updateComboBar();
+}
+
+function breakCombo() {
+  state.combo = 0;
+  state.comboMult = 1;
+  updateComboBar();
+}
+
+function updateComboBar() {
+  hudCombo.textContent = 'x' + state.comboMult;
+  const pct = Math.min(state.combo / 10, 1) * 100;
+  const bar = $('combo-bar');
+  bar.style.width = pct + '%';
+  if (state.comboMult >= 5) bar.style.background = 'linear-gradient(90deg, #d500f9, #ff1744)';
+  else if (state.comboMult >= 3) bar.style.background = 'linear-gradient(90deg, #ffe600, #ff9100)';
+  else if (state.comboMult >= 2) bar.style.background = 'linear-gradient(90deg, #00e5ff, #00ff9d)';
+  else bar.style.background = 'linear-gradient(90deg, rgba(0,255,157,0.3), rgba(0,229,255,0.3))';
+}
+
+// ===== HUD =====
+function updateHUD() {
+  hudScore.textContent = state.score.toLocaleString();
+  hudLevel.textContent = state.level;
+  hudTime.textContent = formatTime(state.time);
+  // Update lives
+  const icons = livesRow.querySelectorAll('.life-icon');
+  icons.forEach((ic, i) => {
+    ic.classList.toggle('lost', i >= state.lives);
+  });
+}
+
+function flashScreen(color) {
+  screenFlash.className = color;
+  setTimeout(() => screenFlash.className = '', 300);
+}
+
+function showLevelUp() {
+  levelupBanner.classList.remove('show');
+  void levelupBanner.offsetWidth;
+  levelupBanner.classList.add('show');
+  setTimeout(() => levelupBanner.classList.remove('show'), 1200);
+}
+
+// ===== SCREEN MANAGEMENT =====
+function showScreen(name) {
+  state.screen = name;
+  menuScreen.classList.toggle('hidden', name !== 'menu');
+  gameScreen.classList.toggle('hidden', name !== 'game');
+  gameoverScreen.classList.toggle('hidden', name !== 'gameover');
+  const vsScreen = document.getElementById('versus-screen');
+  if (vsScreen) vsScreen.classList.toggle('hidden', name !== 'versus');
+}
+
+// ===== GAME LOOP =====
+function gameLoop(ts) {
+  if (state.gameOver) return;
+  if (state.paused) {
+    state.animId = requestAnimationFrame(gameLoop);
+    return;
+  }
+  const dt = Math.min((ts - state.lastFrame) / 1000, 0.1);
+  state.lastFrame = ts;
+
+  // Time
+  state.time += dt;
+  state.levelTimer += dt;
+
+  // Level up
+  if (state.levelTimer >= 30 && state.level < 10) {
+    state.level++;
+    state.levelTimer = 0;
+    showLevelUp();
+    playLevelUp();
+  }
+
+  // Spawn words
+  state.spawnTimer += dt * 1000;
+  if (state.spawnTimer >= getSpawnInterval()) {
+    state.spawnTimer = 0;
+    spawnWord();
+  }
+
+  // Update words
+  const areaHeight = wordArea.clientHeight;
+  for (let i = state.words.length - 1; i >= 0; i--) {
+    const w = state.words[i];
+    w.y += w.speed * dt * 60;
+    w.el.style.top = w.y + 'px';
+
+    // Check if word hit bottom
+    if (w.y > areaHeight) {
+      removeWord(w, false);
+      state.lives--;
+      breakCombo();
+      playMiss();
+      flashScreen('red');
+      updateHUD();
+      if (state.lives <= 0) {
+        endGame();
+        return;
+      }
+    }
+  }
+
+  // Particles
+  updateParticles(dt);
+
+  updateHUD();
+  state.animId = requestAnimationFrame(gameLoop);
+}
+
+function startGame() {
+  // Reset state
+  state.score = 0; state.lives = 3; state.level = 1;
+  state.combo = 0; state.comboMult = 1; state.time = 0;
+  state.wordsDestroyed = 0; state.paused = false;
+  state.gameOver = false; state.words = []; state.wordId = 0;
+  state.spawnTimer = 0; state.levelTimer = 0;
+  clearAllWords();
+  updateHUD();
+  updateComboBar();
+
+  showScreen('game');
+  setTimeout(() => {
+    typingInput.value = '';
+    typingInput.focus();
+  }, 100);
+
+  state.lastFrame = performance.now();
+  state.animId = requestAnimationFrame(gameLoop);
+}
+
+function pauseGame() {
+  state.paused = true;
+  pauseOverlay.classList.remove('hidden');
+}
+
+function resumeGame() {
+  state.paused = false;
+  pauseOverlay.classList.add('hidden');
+  typingInput.focus();
+  state.lastFrame = performance.now();
+}
+
+function endGame() {
+  state.gameOver = true;
+  if (state.animId) cancelAnimationFrame(state.animId);
+  playGameOver();
+
+  goScore.textContent = state.score.toLocaleString();
+  goLevel.textContent = state.level;
+  goTime.textContent = formatTime(state.time);
+  goWords.textContent = state.wordsDestroyed;
+  goNameInput.value = '';
+  saveScoreBtn.textContent = 'SAVE';
+  saveScoreBtn.classList.remove('saved');
+
+  setTimeout(() => showScreen('gameover'), 600);
+}
+
+// ===== INPUT HANDLING =====
+typingInput.addEventListener('input', () => {
+  if (state.paused || state.gameOver) return;
+  const typed = typingInput.value.toLowerCase().trim();
+  if (!typed) {
+    state.words.forEach(w => { w.typed = ''; w.active = false; w.el.classList.remove('typing'); });
+    typingInput.classList.remove('matched','error');
+    return;
+  }
+
+  playKeypress();
+
+  // Find matching words
+  let bestMatch = null;
+  for (const w of state.words) {
+    if (w.text.startsWith(typed)) {
+      if (!bestMatch || w.text.length > bestMatch.text.length) bestMatch = w;
+    }
+  }
+
+  // Reset all active states first
+  state.words.forEach(w => {
+    if (w !== bestMatch) {
+      w.typed = '';
+      w.active = false;
+      w.el.classList.remove('typing');
+    }
+  });
+
+  if (bestMatch) {
+    bestMatch.typed = typed;
+    bestMatch.active = true;
+    bestMatch.el.classList.add('typing');
+
+    if (typed === bestMatch.text) {
+      // Complete match!
+      const mult = SETTINGS[state.difficulty].mult;
+      const pts = bestMatch.text.length * 10 * mult * state.comboMult;
+      state.score += pts;
+      state.wordsDestroyed++;
+      addCombo();
+      playDestroy();
+      flashScreen('green');
+      bestMatch.el.classList.add('matched');
+      typingInput.classList.add('matched');
+      setTimeout(() => {
+        removeWord(bestMatch, true);
+        typingInput.value = '';
+        typingInput.classList.remove('matched','error');
+      }, 200);
+    } else {
+      typingInput.classList.remove('matched');
+    }
+    typingInput.classList.remove('error');
+  } else {
+    typingInput.classList.add('error');
+    setTimeout(() => typingInput.classList.remove('error'), 300);
+  }
+});
+
+document.addEventListener('keydown', (e) => {
+  if (state.screen !== 'game') return;
+  const bindings = getBindings();
+  if (e.key === bindings.pause) {
+    if (state.paused) resumeGame();
+    else pauseGame();
+    e.preventDefault();
+  } else if (e.key === bindings.clear) {
+    typingInput.value = '';
+    state.words.forEach(w => { w.typed = ''; w.active = false; w.el.classList.remove('typing'); });
+    typingInput.classList.remove('matched','error');
+    e.preventDefault();
+  }
+});
+
+// Keep focus on input during game
+document.addEventListener('click', () => {
+  if (state.screen === 'game' && !state.paused && !state.gameOver) {
+    typingInput.focus();
+  }
+});
+
+// ===== MENU BUTTONS =====
+document.querySelectorAll('.diff-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.diff-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    state.difficulty = btn.dataset.diff;
+  });
+});
+
+speedSlider.addEventListener('input', () => {
+  state.speed = parseInt(speedSlider.value);
+  speedVal.textContent = state.speed;
+});
+
+$('start-btn').addEventListener('click', () => {
+  try { getAudio().resume(); } catch(e) {}
+  startGame();
+});
+
+// ===== GAME OVER BUTTONS =====
+let scoreSaved = false;
+saveScoreBtn.addEventListener('click', () => {
+  if (scoreSaved) return;
+  const name = goNameInput.value.trim();
+  const lb = saveToLeaderboard(name, state.score, state.difficulty);
+  scoreSaved = true;
+  saveScoreBtn.textContent = 'SAVED!';
+  saveScoreBtn.classList.add('saved');
+  renderMenuLeaderboard();
+});
+
+$('play-again-btn').addEventListener('click', () => {
+  scoreSaved = false;
+  try { getAudio().resume(); } catch(e) {}
+  startGame();
+});
+
+$('menu-btn').addEventListener('click', () => {
+  scoreSaved = false;
+  showScreen('menu');
+  renderMenuLeaderboard();
+});
+
+goNameInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    saveScoreBtn.click();
+  }
+});
+
+// ===== INIT =====
+renderMenuLeaderboard();
+
+// ============================================================
+// BLUETOOTH KEYBOARD SETTINGS
+// ============================================================
+const KB_KEY = 'wordfall_kb_bindings';
+const LAYOUT_KEY = 'wordfall_kb_layout';
+
+const KEY_LABELS = {
+  ' ': 'SPACE',
+  'Enter': 'ENTER',
+  'Escape': 'ESC',
+  'Backspace': 'BACK',
+  'Tab': 'TAB',
+  'Shift': 'SHIFT',
+  'Control': 'CTRL',
+  'Alt': 'ALT',
+  'ArrowUp': '↑',
+  'ArrowDown': '↓',
+  'ArrowLeft': '←',
+  'ArrowRight': '→',
+};
+
+// Default bindings per layout
+const DEFAULT_BINDINGS = {
+  qwerty: { clear: 'Enter', pause: 'Escape', confirm: ' ' },
+  dvorak: { clear: 'Enter', pause: 'Escape', confirm: ' ' },
+  azerty: { clear: 'Enter', pause: 'Escape', confirm: ' ' },
+};
+
+function getBindings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(KB_KEY));
+    if (saved && typeof saved === 'object') return saved;
+  } catch(e) {}
+  return { ...DEFAULT_BINDINGS.qwerty };
+}
+
+function saveBindings(bindings) {
+  localStorage.setItem(KB_KEY, JSON.stringify(bindings));
+}
+
+function getLayout() {
+  return localStorage.getItem(LAYOUT_KEY) || 'qwerty';
+}
+
+function saveLayout(layout) {
+  localStorage.setItem(LAYOUT_KEY, layout);
+}
+
+function getLabel(key) {
+  if (KEY_LABELS[key]) return KEY_LABELS[key];
+  if (key.length === 1) return key.toUpperCase();
+  return key.toUpperCase();
+}
+
+// Render key binding rows
+function renderKBBindings() {
+  const bindings = getBindings();
+  const rows = document.querySelectorAll('.kb-map-row');
+  const actions = ['clear', 'pause', 'confirm'];
+  rows.forEach((row, i) => {
+    const btn = row.querySelector('.kb-map-key');
+    if (!btn) return;
+    const action = actions[i];
+    const key = bindings[action] || 'Enter';
+    btn.textContent = getLabel(key);
+    btn.dataset.action = action;
+    btn.classList.remove('listening', 'hint');
+  });
+}
+
+// Keyboard status detection
+let kbOnline = false;
+let kbTimeout = null;
+function setKbStatus(online) {
+  kbOnline = online;
+  const dot = $('kb-dot');
+  const text = $('kb-status-text');
+  if (!dot || !text) return;
+  if (online) {
+    dot.className = 'kb-dot online';
+    text.textContent = 'Ready — external keyboard connected';
+  } else {
+    dot.className = 'kb-dot';
+    text.textContent = 'No keyboard detected — use on-screen input';
+  }
+}
+
+// Global keydown listener for status + rebinding
+let listeningAction = null;
+document.addEventListener('keydown', (e) => {
+  // Status detection — any keydown means keyboard is online
+  if (!kbOnline) {
+    setKbStatus(true);
+    clearTimeout(kbTimeout);
+    kbTimeout = setTimeout(() => setKbStatus(false), 8000);
+  } else {
+    clearTimeout(kbTimeout);
+    kbTimeout = setTimeout(() => setKbStatus(false), 8000);
+  }
+
+  // Rebinding mode
+  if (listeningAction) {
+    e.preventDefault();
+    e.stopPropagation();
+    const bindings = getBindings();
+    bindings[listeningAction] = e.key;
+    saveBindings(bindings);
+    listeningAction = null;
+    renderKBBindings();
+    // Exit rebind UI
+    document.querySelectorAll('.kb-map-key.listening').forEach(b => b.classList.remove('listening'));
+    return;
+  }
+});
+
+// Click handlers for rebind buttons
+document.addEventListener('click', (e) => {
+  const btn = e.target.closest('.kb-map-key[data-action]');
+  if (!btn) return;
+  // Toggle listening
+  if (listeningAction === btn.dataset.action) {
+    listeningAction = null;
+    btn.classList.remove('listening');
+  } else {
+    document.querySelectorAll('.kb-map-key.listening').forEach(b => b.classList.remove('listening'));
+    listeningAction = btn.dataset.action;
+    btn.classList.add('listening');
+    btn.textContent = '...';
+  }
+});
+
+// Layout preset buttons
+document.querySelectorAll('.kb-layout-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const layout = btn.dataset.layout;
+    document.querySelectorAll('.kb-layout-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    saveLayout(layout);
+    // Restore defaults for layout
+    const def = { ...DEFAULT_BINDINGS[layout] };
+    saveBindings(def);
+    renderKBBindings();
+  });
+});
+
+// Reset defaults
+$('kb-reset-btn').addEventListener('click', () => {
+  const layout = getLayout();
+  const def = { ...DEFAULT_BINDINGS[layout] };
+  saveBindings(def);
+  listeningAction = null;
+  renderKBBindings();
+});
+
+// Boot keyboard panel
+function initKeyboardPanel() {
+  const layout = getLayout();
+  document.querySelectorAll('.kb-layout-btn').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.layout === layout);
+  });
+  renderKBBindings();
+  // Initial status — assume online if any key has been pressed
+  // Check if navigator.keyboard to get layout map (modern browsers)
+  if (navigator.keyboard) {
+    navigator.keyboard.getLayoutMap().then(() => {
+      setKbStatus(true);
+    }).catch(() => {});
+  }
+}
+initKeyboardPanel();
+
+// ============================================================
+// VERSUS (2-PLAYER) MODE
+// ============================================================
+
+// P2 key bindings for versus mode
+const P2_KEY = 'wordfall_p2_bindings';
+const P2_LAYOUT_KEY = 'wordfall_p2_layout';
+
+const DEFAULT_P2_BINDINGS = {
+  qwerty: { clear: 'Enter', pause: 'Escape' },
+  dvorak:  { clear: 'Enter', pause: 'Escape' },
+  azerty:  { clear: 'Enter', pause: 'Escape' },
+};
+
+function getP2Bindings() {
+  try {
+    const s = JSON.parse(localStorage.getItem(P2_KEY));
+    if (s) return s;
+  } catch(e) {}
+  const layout = localStorage.getItem(P2_LAYOUT_KEY) || 'qwerty';
+  return { ...DEFAULT_P2_BINDINGS[layout] };
+}
+function saveP2Bindings(b) { localStorage.setItem(P2_KEY, JSON.stringify(b)); }
+function getP2Layout() { return localStorage.getItem(P2_LAYOUT_KEY) || 'qwerty'; }
+
+// Versus state
+const vs = {
+  screen: false,
+  paused: false,
+  gameOver: false,
+  animId: null,
+  lastFrame: 0,
+  time: 0,
+  spawnTimer: 0,
+  levelTimer: 0,
+  players: {
+    1: null, 2: null
+  }
+};
+
+function makePlayerState(id) {
+  return {
+    id,
+    score: 0,
+    lives: 3,
+    level: 1,
+    combo: 0,
+    comboMult: 1,
+    wordsDestroyed: 0,
+    words: [],
+    wordId: 0,
+    spawnTimer: 0,
+    levelTimer: 0,
+  };
+}
+
+function vsSpawnWord(playerId) {
+  const p = vs.players[playerId];
+  if (!p) return;
+  const areaId = `p${playerId}-word-area`;
+  const area = document.getElementById(areaId);
+  if (!area) return;
+  const maxWords = Math.min(SETTINGS[state.difficulty].maxWords + 1, 8);
+  if (p.words.length >= maxWords) return;
+  const text = randomWord();
+  const cn = CN[text] || '';
+  const el = document.createElement('div');
+  el.className = 'falling-word';
+  el.innerHTML = `<span class="word-text">${text.toUpperCase()}</span>` +
+    (cn ? `<span class="word-cn">${cn}</span>` : '');
+  el.style.left = (20 + Math.random() * Math.max(0, area.clientWidth - 180)) + 'px';
+  el.style.top = '-44px';
+  area.appendChild(el);
+  const speed = vsGetSpeed(playerId);
+  p.words.push({ id: p.wordId++, text, el, y: -44, speed, typed: '', active: false });
+}
+
+function vsGetSpeed(playerId) {
+  const s = SETTINGS[state.difficulty];
+  const sliderMult = state.speed / 5;
+  const p = vs.players[playerId];
+  const levelMult = 1 + (p.level - 1) * 0.15;
+  return s.speedBase * sliderMult * levelMult;
+}
+
+function vsGetSpawnInterval(playerId) {
+  const s = SETTINGS[state.difficulty];
+  const sliderMult = 5 / state.speed;
+  const p = vs.players[playerId];
+  const levelMult = 1 / (1 + (p.level - 1) * 0.1);
+  // Slightly faster spawn in versus
+  return s.spawnBase * sliderMult * levelMult * 0.85;
+}
+
+function vsRemoveWord(playerId, w, destroy = false) {
+  const p = vs.players[playerId];
+  if (!p) return;
+  if (w.el && w.el.parentNode) {
+    if (destroy) {
+      w.el.classList.add('word-destroying');
+      const rect = w.el.getBoundingClientRect();
+      const areaRect = w.el.parentNode.getBoundingClientRect();
+      const color = playerId === 1 ? 'var(--neon-green)' : 'var(--neon-red)';
+      spawnParticles(rect.left - areaRect.left + rect.width/2, rect.top - areaRect.top, color);
+      spawnParticles(rect.left - areaRect.left + rect.width/2, rect.top - areaRect.top, 'var(--neon-cyan)', 6);
+      // Score pop
+      const scorePop = document.createElement('div');
+      scorePop.className = 'score-pop';
+      scorePop.textContent = '+' + (w.text.length * 10 * SETTINGS[state.difficulty].mult * p.comboMult);
+      scorePop.style.left = (rect.left - areaRect.left + rect.width/2) + 'px';
+      scorePop.style.top = (rect.top - areaRect.top) + 'px';
+      w.el.parentNode.appendChild(scorePop);
+      setTimeout(() => scorePop.remove(), 800);
+      setTimeout(() => { if (w.el && w.el.parentNode) w.el.remove(); }, 300);
+    } else {
+      w.el.remove();
+    }
+  }
+  const idx = p.words.indexOf(w);
+  if (idx !== -1) p.words.splice(idx, 1);
+}
+
+function vsAddCombo(playerId) {
+  const p = vs.players[playerId];
+  p.combo++;
+  if (p.combo >= 10) p.comboMult = 5;
+  else if (p.combo >= 6) p.comboMult = 3;
+  else if (p.combo >= 3) p.comboMult = 2;
+  else p.comboMult = 1;
+  vsUpdateComboUI(playerId);
+}
+
+function vsBreakCombo(playerId) {
+  const p = vs.players[playerId];
+  p.combo = 0;
+  p.comboMult = 1;
+  vsUpdateComboUI(playerId);
+}
+
+function vsUpdateComboUI(playerId) {
+  const p = vs.players[playerId];
+  const comboEl = document.getElementById(`p${playerId}-combo`);
+  const barEl = document.getElementById(`p${playerId}-combo-bar`);
+  if (!comboEl || !barEl) return;
+  comboEl.textContent = 'x' + p.comboMult;
+  const pct = Math.min(p.combo / 10, 1) * 100;
+  barEl.style.width = pct + '%';
+  if (playerId === 1) {
+    if (p.comboMult >= 5) barEl.style.background = 'linear-gradient(90deg,#d500f9,#ff1744)';
+    else if (p.comboMult >= 3) barEl.style.background = 'linear-gradient(90deg,#ffe600,#ff9100)';
+    else barEl.style.background = 'linear-gradient(90deg,var(--neon-green),var(--neon-cyan))';
+  } else {
+    if (p.comboMult >= 5) barEl.style.background = 'linear-gradient(90deg,#d500f9,#ff9100)';
+    else if (p.comboMult >= 3) barEl.style.background = 'linear-gradient(90deg,#ff9100,#ff1744)';
+    else barEl.style.background = 'linear-gradient(90deg,#ff1744,#ff6d00)';
+  }
+}
+
+function vsUpdateHUD(playerId) {
+  const p = vs.players[playerId];
+  document.getElementById(`p${playerId}-score`).textContent = p.score.toLocaleString();
+  document.getElementById(`p${playerId}-level`).textContent = p.level;
+  // Lives
+  const livesEl = document.getElementById(`p${playerId}-lives`);
+  if (livesEl) {
+    const icons = livesEl.querySelectorAll('.pane-life');
+    icons.forEach((ic, i) => ic.classList.toggle('lost', i >= p.lives));
+  }
+}
+
+function vsFlashScreen(playerId, color) {
+  const flash = document.getElementById('vs-screen-flash');
+  if (!flash) return;
+  const c = playerId === 1 ? 'rgba(0,255,157,0.2)' : 'rgba(255,23,68,0.2)';
+  flash.style.background = `radial-gradient(ellipse at ${playerId === 1 ? '30%' : '70%'} center, ${c} 0%, transparent 60%)`;
+  flash.style.opacity = '1';
+  setTimeout(() => { flash.style.opacity = '0'; }, 250);
+}
+
+function vsShowLevelUp() {
+  const banner = document.getElementById('vs-levelup-banner');
+  if (!banner) return;
+  banner.classList.remove('show');
+  void banner.offsetWidth;
+  banner.classList.add('show');
+  setTimeout(() => banner.classList.remove('show'), 1200);
+}
+
+function vsClearAllWords(playerId) {
+  const p = vs.players[playerId];
+  if (!p) return;
+  [...p.words].forEach(w => vsRemoveWord(playerId, w, false));
+}
+
+function vsShowScreen(name) {
+  vs.screen = name === 'versus';
+  menuScreen.classList.toggle('hidden', name !== 'menu');
+  gameScreen.classList.toggle('hidden', name !== 'game');
+  gameoverScreen.classList.toggle('hidden', name !== 'gameover');
+  document.getElementById('versus-screen').classList.toggle('hidden', name !== 'versus');
+}
+
+function vsStartGame() {
+  vs.screen = true;
+  vs.paused = false;
+  vs.gameOver = false;
+  vs.time = 0;
+  vs.spawnTimer = 0;
+  vs.levelTimer = 0;
+  vs.players[1] = makePlayerState(1);
+  vs.players[2] = makePlayerState(2);
+  vsClearAllWords(1);
+  vsClearAllWords(2);
+  vsUpdateHUD(1);
+  vsUpdateHUD(2);
+  vsUpdateComboUI(1);
+  vsUpdateComboUI(2);
+  document.getElementById('vs-gameover').classList.remove('show');
+  document.getElementById('vs-pause-overlay').classList.remove('show');
+  document.getElementById('p1-input').value = '';
+  document.getElementById('p2-input').value = '';
+  vsShowScreen('versus');
+  setTimeout(() => {
+    document.getElementById('p1-input').focus();
+  }, 100);
+  vs.lastFrame = performance.now();
+  vs.animId = requestAnimationFrame(vsGameLoop);
+}
+
+function vsPauseGame() {
+  vs.paused = true;
+  document.getElementById('vs-pause-overlay').classList.add('show');
+}
+
+function vsResumeGame() {
+  vs.paused = false;
+  document.getElementById('vs-pause-overlay').classList.remove('show');
+  document.getElementById('p1-input').focus();
+  vs.lastFrame = performance.now();
+}
+
+function vsEndGame(winnerId) {
+  vs.gameOver = true;
+  if (vs.animId) { cancelAnimationFrame(vs.animId); vs.animId = null; }
+  playGameOver();
+  const overlay = document.getElementById('vs-gameover');
+  const title = document.getElementById('vs-winner-title');
+  document.getElementById('vs-p1-final').textContent = vs.players[1].score.toLocaleString();
+  document.getElementById('vs-p2-final').textContent = vs.players[2].score.toLocaleString();
+  document.getElementById('vs-final-time').textContent = 'Time: ' + formatTime(vs.time);
+  if (winnerId === 0) {
+    title.textContent = 'DRAW!';
+    title.className = 'vs-winner-title draw';
+  } else {
+    title.textContent = `P${winnerId} WINS!`;
+    title.className = `vs-winner-title p${winnerId}`;
+  }
+  overlay.classList.add('show');
+}
+
+function vsHandleInput(playerId, typed) {
+  if (vs.paused || vs.gameOver || !vs.screen) return;
+  const p = vs.players[playerId];
+  if (!p) return;
+  const inputEl = document.getElementById(`p${playerId}-input`);
+  if (!typed) {
+    p.words.forEach(w => { w.typed = ''; w.active = false; w.el.classList.remove('typing'); });
+    inputEl.classList.remove('matched', 'error');
+    return;
+  }
+
+  playKeypress();
+
+  // Find matching word
+  let bestMatch = null;
+  for (const w of p.words) {
+    if (w.text.startsWith(typed)) {
+      if (!bestMatch || w.text.length > bestMatch.text.length) bestMatch = w;
+    }
+  }
+
+  p.words.forEach(w => {
+    if (w !== bestMatch) {
+      w.typed = '';
+      w.active = false;
+      w.el.classList.remove('typing');
+    }
+  });
+
+  if (bestMatch) {
+    bestMatch.typed = typed;
+    bestMatch.active = true;
+    bestMatch.el.classList.add('typing');
+
+    if (typed === bestMatch.text) {
+      // Complete match!
+      const pts = bestMatch.text.length * 10 * SETTINGS[state.difficulty].mult * p.comboMult;
+      p.score += pts;
+      p.wordsDestroyed++;
+      vsAddCombo(playerId);
+      playDestroy();
+      vsFlashScreen(playerId, 'green');
+      bestMatch.el.classList.add('matched');
+      inputEl.classList.add('matched');
+      setTimeout(() => {
+        vsRemoveWord(playerId, bestMatch, true);
+        inputEl.value = '';
+        inputEl.classList.remove('matched', 'error');
+      }, 200);
+    } else {
+      inputEl.classList.remove('matched');
+    }
+    inputEl.classList.remove('error');
+  } else {
+    inputEl.classList.add('error');
+    setTimeout(() => inputEl.classList.remove('error'), 300);
+  }
+}
+
+function vsGameLoop(ts) {
+  if (vs.gameOver) return;
+  if (vs.paused) {
+    vs.animId = requestAnimationFrame(vsGameLoop);
+    return;
+  }
+  const dt = Math.min((ts - vs.lastFrame) / 1000, 0.1);
+  vs.lastFrame = ts;
+  vs.time += dt;
+
+  // Level up both players
+  vs.levelTimer += dt;
+  if (vs.levelTimer >= 30) {
+    vs.levelTimer = 0;
+    vs.players[1].level = Math.min(vs.players[1].level + 1, 10);
+    vs.players[2].level = Math.min(vs.players[2].level + 1, 10);
+    vsShowLevelUp();
+    playLevelUp();
+  }
+
+  // Spawn words for each player
+  for (const pid of [1, 2]) {
+    const p = vs.players[pid];
+    p.spawnTimer += dt * 1000;
+    if (p.spawnTimer >= vsGetSpawnInterval(pid)) {
+      p.spawnTimer = 0;
+      vsSpawnWord(pid);
+    }
+  }
+
+  // Update words for each player
+  for (const pid of [1, 2]) {
+    const p = vs.players[pid];
+    const areaId = `p${pid}-word-area`;
+    const area = document.getElementById(areaId);
+    if (!area) continue;
+    const areaH = area.clientHeight;
+
+    for (let i = p.words.length - 1; i >= 0; i--) {
+      const w = p.words[i];
+      w.y += w.speed * dt * 60;
+      w.el.style.top = w.y + 'px';
+
+      if (w.y > areaH) {
+        vsRemoveWord(pid, w, false);
+        p.lives--;
+        vsBreakCombo(pid);
+        vsFlashScreen(pid, 'red');
+        playMiss();
+        vsUpdateHUD(pid);
+        if (p.lives <= 0) {
+          // Other player wins
+          const winner = pid === 1 ? 2 : 1;
+          vsEndGame(winner);
+          return;
+        }
+      }
+    }
+  }
+
+  // Particles
+  updateParticles(dt);
+
+  vsUpdateHUD(1);
+  vsUpdateHUD(2);
+  vs.animId = requestAnimationFrame(vsGameLoop);
+}
+
+// === P2 INPUT HANDLING ===
+// P2 uses the external Bluetooth keyboard.
+// We detect P2 by: all printable character keys go to P2 input,
+// while Enter/Escape use the P2 key bindings.
+let vsP2ClearPressed = false;
+let vsP2PausePressed = false;
+
+document.addEventListener('keydown', (e) => {
+  if (!vs.screen || vs.gameOver) return;
+  if (vs.paused) {
+    // ESC resumes
+    if (e.key === 'Escape') { vsResumeGame(); e.preventDefault(); }
+    return;
+  }
+
+  const p2b = getP2Bindings();
+
+  // P2 key: clear
+  if (e.key === p2b.clear) {
+    const p2Input = document.getElementById('p2-input');
+    if (p2Input) {
+      p2Input.value = '';
+      const p2 = vs.players[2];
+      if (p2) {
+        p2.words.forEach(w => { w.typed = ''; w.active = false; w.el.classList.remove('typing'); });
+        p2Input.classList.remove('matched', 'error');
+      }
+    }
+    e.preventDefault();
+    return;
+  }
+
+  // P2 key: pause
+  if (e.key === p2b.pause) {
+    vsPauseGame();
+    e.preventDefault();
+    return;
+  }
+
+  // Only printable characters (letters, numbers, space) go to P2
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    const p2Input = document.getElementById('p2-input');
+    if (document.activeElement !== p2Input) {
+      p2Input.value += e.key;
+      vsHandleInput(2, p2Input.value.toLowerCase());
+      e.preventDefault();
+    }
+  }
+});
+
+// === P1 INPUT HANDLING ===
+document.getElementById('p1-input').addEventListener('input', (e) => {
+  vsHandleInput(1, e.target.value.toLowerCase());
+});
+
+document.getElementById('p2-input').addEventListener('input', (e) => {
+  // P2 input field is also writable (for P1 testing on same device)
+  vsHandleInput(2, e.target.value.toLowerCase());
+});
+
+// ESC from P1 input pauses
+document.getElementById('p1-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { vsPauseGame(); e.preventDefault(); }
+});
+
+// Keep focus on P1 input
+document.addEventListener('click', (e) => {
+  if (!vs.screen || vs.gameOver || vs.paused) return;
+  const p2Input = document.getElementById('p2-input');
+  if (document.activeElement !== p2Input) {
+    document.getElementById('p1-input').focus();
+  }
+});
+
+// === VS MODE BUTTONS ===
+document.getElementById('versus-btn').addEventListener('click', () => {
+  try { getAudio().resume(); } catch(e) {}
+  vsStartGame();
+});
+
+document.getElementById('vs-play-again-btn').addEventListener('click', () => {
+  vsStartGame();
+});
+
+document.getElementById('vs-menu-btn').addEventListener('click', () => {
+  if (vs.animId) { cancelAnimationFrame(vs.animId); vs.animId = null; }
+  vs.gameOver = true;
+  vs.screen = false;
+  vsShowScreen('menu');
+  renderMenuLeaderboard();
+});
+
+// === SOLO START BUTTON (overwrite onclick to avoid double-firing) ===
+// Keep the original addEventListener (calls startGame which shows game screen)
+// Just make sure the existing listener still works correctly.
+// startGame already calls showScreen('game') internally.
+
+</script>
+</body>
+</html>
